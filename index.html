@@ -33,9 +33,9 @@ header{background:var(--white);border-bottom:1px solid var(--line);position:stic
 .cos{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .cos button{flex:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:10px 12px;min-height:44px;color:var(--mute);font-weight:600;border-bottom:3px solid transparent}
 .cos button[aria-pressed=true]{color:var(--blue-d);border-color:var(--blue)}
-main{padding-top:16px;padding-bottom:110px}
+main.wrap{padding-top:16px;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 .nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:var(--white);border-top:1px solid var(--line);padding:0 6px env(safe-area-inset-bottom)}
-.nav button{flex:1;min-height:58px;font-size:14px;font-weight:600;color:var(--mute)}
+.nav button{flex:1;min-width:0;padding:0 3px;min-height:58px;font-size:13px;line-height:1.2;font-weight:600;color:var(--mute)}
 .nav button[aria-current=page]{color:var(--blue-d);box-shadow:inset 0 3px var(--blue)}
 .demo{background:#fff4d6;border-bottom:1px solid #ecd69a;padding:8px 16px;font-size:14px;text-align:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--white);border:1px solid var(--line);font-weight:600;text-decoration:none;color:var(--ink)}
@@ -76,6 +76,13 @@ button.card:hover{border-color:#9dbfe2}
 .drow>*{text-align:right;min-width:0;overflow-wrap:anywhere}.drow>:first-child{text-align:left}
 .drow small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .neg{color:var(--red)}
+.lines{list-style:none;padding:0;margin-top:12px}
+.lines li{border-top:1px solid var(--line)}
+.lines li>*{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:50px;padding:8px 0;text-align:left}
+.lines small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.lines b{white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{min-height:44px;padding:0 14px;border:1px solid #9dbfe2;border-radius:99px;background:var(--sky2);color:var(--blue-d);font-weight:600;font-size:15px}
 .empty{text-align:center;padding:36px 20px;background:var(--white);border:1px dashed #b7c6d6;border-radius:14px}
 .empty p{margin:4px 0 14px;color:var(--mute)}
 h2{font-size:19px;letter-spacing:-.01em}
@@ -107,7 +114,7 @@ label.chk{display:flex;align-items:center;gap:10px}
 #view img{width:100%;height:100%;object-fit:contain}
 #view button{position:fixed;top:14px;right:14px}
 @media(max-width:480px){.wrap{padding:0 12px}.drow{grid-template-columns:repeat(3,1fr);row-gap:10px}.drow>*{text-align:left}.drow>:first-child{grid-column:1/-1}.drow.mute>:first-child{display:none}table{font-size:14px}th,td{padding-right:6px}}
-@media(min-width:900px){.nav{position:static;border:0;max-width:1040px;margin:0 auto;padding:0 16px;gap:4px}.nav button{flex:none;min-height:44px;padding:0 14px;border-radius:10px}.nav button[aria-current=page]{box-shadow:none;background:var(--sky)}main{padding-bottom:40px}header{padding-bottom:8px}#toast{bottom:24px}}
+@media(min-width:900px){.nav{position:static;border:0;max-width:1040px;margin:0 auto;padding:0 16px;gap:4px}.nav button{flex:none;min-height:44px;font-size:15px;padding:0 14px;border-radius:10px}.nav button[aria-current=page]{box-shadow:none;background:var(--sky)}main.wrap{padding-bottom:40px}header{padding-bottom:8px}#toast{bottom:24px}}
 </style>
 </head>
 <body>
@@ -187,7 +194,7 @@ function demo(){
 }
 
 /* ---------- state ---------- */
-let api, S={cid:null,tab:"loads",week:weekOf(today()),stmt:null,companies:[],drivers:[],loads:[],charges:[],filter:""}, signed={}, seq=0;
+let api, S={cid:null,tab:"loads",week:weekOf(today()),sd:null,companies:[],drivers:[],loads:[],charges:[],filter:""}, signed={}, seq=0;
 const co=()=>S.companies.find(c=>c.id===S.cid), drv=id=>S.drivers.find(d=>d.id===id);
 
 /* ---------- calculations (all money in cents) ---------- */
@@ -224,7 +231,7 @@ function shell(){
   $("#app").innerHTML=(DEMO?`<div class="demo">Demo with sample data. Nothing is saved until the database is connected.</div>`:"")+
   `<header><div class="wrap top"><h1>Dispatching Assistant</h1><button class="btn" data-act="settings">Settings</button></div>
   <div class="wrap cos" id="cos" aria-label="Companies"></div>
-  <nav class="nav">${[["loads","Loads"],["gross","Gross Weekly"],["drivers","Drivers"],["charges","Charges"]].map(t=>`<button data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join("")}</nav></header><main class="wrap"><p class="mute">Loading…</p></main>`;
+  <nav class="nav">${[["loads","Loads"],["gross","Gross Weekly"],["drivers","Drivers"],["charges","Charges"],["statement","Statement"]].map(t=>`<button data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join("")}</nav></header><main class="wrap"><p class="mute">Loading…</p></main>`;
   // a fixed nav inside the sticky header still anchors to the screen
   bar();
 }
@@ -243,11 +250,18 @@ function render(){
     const e=add(S.week,6);let L=S.loads.filter(l=>l.delivery_date>=S.week&&l.delivery_date<=e);if(S.filter&&!drv(S.filter))S.filter="";if(S.filter)L=L.filter(l=>l.driver_id===S.filter);
     m.innerHTML=weekNav()+`<div class="row sp" style="margin-bottom:14px;flex-wrap:nowrap"><select id="filter" aria-label="Filter by driver"><option value="">All drivers</option>${S.drivers.map(d=>`<option value="${esc(d.id)}" ${d.id===S.filter?"selected":""}>${esc(dname(d))}</option>`).join("")}</select><button class="btn pri" style="flex:none" data-act="addLoad">Add load</button></div>`+
     (L.length?`<ul class="list">${L.map(loadCard).join("")}</ul>`:S.drivers.length?`<div class="empty"><h2>No loads this week</h2><p>Add a load to start the weekly gross.</p></div>`:`<div class="empty"><h2>Add a driver first</h2><p>Every load belongs to a driver.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`);
-  }else if(S.tab==="gross"&&S.stmt&&drv(S.stmt)){
-    const r=calc(drv(S.stmt),S.week);
-    m.innerHTML=`<button class="btn" data-act="back" style="margin-bottom:12px">‹ All drivers</button>`+weekNav()+`<section class="panel">${stmtHtml(payload([r]).statements[0])}</section>${exportBar()}<div class="row" style="margin-bottom:14px"><button class="btn pri" data-act="addLoad" data-driver="${esc(S.stmt)}">Add load</button><button class="btn" data-act="addCharge" data-driver="${esc(S.stmt)}">Add charge</button></div>${r.loads.length?`<h2 style="margin:18px 0 10px">Loads and documents</h2><ul class="list">${r.loads.map(loadCard).join("")}</ul>`:""}`;
+  }else if(S.tab==="statement"){
+    const R=weekRows(S.week);if(!R.some(x=>x.driver.id===S.sd))S.sd=((R.find(x=>x.loads.length)||R[0]||{}).driver||{}).id||null;
+    if(!S.sd){m.innerHTML=weekNav()+`<div class="empty"><h2>Add a driver first</h2><p>A statement is made for each driver, every week.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`;return}
+    const x=calc(drv(S.sd),S.week),have=new Set(x.charges.map(c=>c.name.toLowerCase())),P=PRESETS.map((p,i)=>[p,i]).filter(([p])=>!have.has(p.name.toLowerCase()));
+    m.innerHTML=weekNav()+`<label style="margin-bottom:14px">Driver<select id="sd">${R.map(q=>`<option value="${esc(q.driver.id)}" ${q.driver.id===S.sd?"selected":""}>${esc(dname(q.driver))}</option>`).join("")}</select></label>
+    <section class="panel"><h2>${esc(dname(x.driver))}</h2><p class="mute">${x.driver.type==="team"?"Team":"Solo"}${x.driver.truck?" · Truck "+esc(x.driver.truck):""} · ${x.paid.length} loads · ${mi(x.miles)} mi</p>
+    <ul class="lines num"><li><div><span><b>Weekly gross</b></span><b>${usd(x.gross)}</b></div></li>${x.charges.map(c=>`<li><button data-act="editCharge" data-v="${esc(c.id)}"><span>${esc(c.name)}<small>${esc(c.basis)} · Edit</small></span><b class="neg">-${usd(c.amount)}</b></button></li>`).join("")}<li><div><span><b>Total charges</b></span><b class="neg">${x.total?"-":""}${usd(x.total)}</b></div></li></ul>
+    <div class="net num"><span>Net pay</span><b class="${x.net<0?"neg":""}">${usd(x.net)}</b></div></section>
+    <section class="panel"><h2>Add a charge</h2><div class="chips">${P.map(([p,i])=>`<button data-act="preset" data-v="${i}">${p.name}</button>`).join("")}<button data-act="addCharge" data-driver="${esc(S.sd)}">Other</button></div></section>${exportBar()}
+    <div class="row sp" style="margin:18px 0 10px"><h2>Loads this week</h2><button class="btn" data-act="addLoad" data-driver="${esc(S.sd)}">Add load</button></div>${x.loads.length?`<ul class="list">${x.loads.map(loadCard).join("")}</ul>`:`<p class="mute">No loads this week.</p>`}`;
   }else if(S.tab==="gross"){
-    S.stmt=null;const R=weekRows(S.week),g=sum(R,"gross"),t=sum(R,"total"),ml=sum(R,"miles"),n=R.reduce((a,r)=>a+r.paid.length,0);
+    const R=weekRows(S.week),g=sum(R,"gross"),t=sum(R,"total"),ml=sum(R,"miles"),n=R.reduce((a,r)=>a+r.paid.length,0);
     const W=[];for(let i=7;i>=0;i--){const w=add(S.week,-7*i);W.push([w,sum(S.drivers.map(d=>calc(d,w)),"gross")])}const mx=Math.max(1,...W.map(x=>x[1]));
     m.innerHTML=weekNav()+`<section class="panel"><p class="mute">${esc(co().name)}: weekly gross</p><p class="big num">${usd(g)}</p><div class="facts num"><span class="mute"><b style="color:var(--ink)">${usd(t)}</b>Charges</span><span class="mute"><b style="color:var(--ink)">${usd(g-t)}</b>Net</span><span class="mute"><b style="color:var(--ink)">${mi(ml)}</b>Miles</span><span class="mute"><b style="color:var(--ink)">${rpm(g,ml)}</b>Per mile</span><span class="mute"><b style="color:var(--ink)">${n}</b>Loads</span></div></section>
     <section class="panel"><p class="mute" style="margin-bottom:8px">Gross by week. Tap a week to open it.</p><div class="bars num">${W.map(([w,v])=>`<button data-act="goWeek" data-v="${w}" aria-pressed="${w===S.week}" aria-label="Week ${range(w)}, ${usd(v)}">${v?short(v):"–"}<i style="height:${Math.round(v/mx*82)}px"></i>${fmt(w)}</button>`).join("")}</div></section>`+
@@ -260,6 +274,7 @@ function render(){
   }
   hydrate(m);
 }
+const PRESETS=[{name:"Dispatch fee",kind:"percent",amount:8},{name:"ELD",kind:"fixed"},{name:"Insurance",kind:"fixed"},{name:"Drug test",kind:"fixed",once:1},{name:"Fuel",kind:"fixed",once:1},{name:"Tolls",kind:"fixed",once:1},{name:"Cash advance",kind:"fixed",once:1}];
 const exportBar=()=>`<div class="row" style="margin-bottom:14px"><button class="btn" data-act="pdf">PDF</button><button class="btn" data-act="xlsx">Excel</button><button class="btn" data-act="link">Share link</button></div>`;
 function stmtHtml(s){return`<h2>${esc(s.driver)}</h2><p class="mute">${s.type==="team"?"Team":"Solo"}${s.truck?" · Truck "+esc(s.truck):""}</p>
   <div class="scroll"><table class="num"><thead><tr><th>Date</th><th>Load</th><th class="r">Miles</th><th class="r">Rate</th><th class="r">Per mile</th></tr></thead><tbody>${s.loads.map(l=>`<tr><td style="white-space:nowrap">${fmt(l.date)}</td><td>${esc(l.origin||"–")} to ${esc(l.destination||"–")}${l.no?`<br><span class="mute">${esc(l.no)}</span>`:""}</td><td class="r">${mi(l.miles)}</td><td class="r">${usd(l.rate)}</td><td class="r">${rpm(l.rate,l.miles)}</td></tr>`).join("")||`<tr><td colspan="5" class="mute">No loads this week</td></tr>`}
@@ -322,8 +337,8 @@ function loadForm(l,driver){
   E.miles.oninput=sync;E.rate.oninput=()=>{last="rate";sync()};E.rpm.oninput=()=>{last="rpm";sync()};
   const show=()=>{for(const k in keep){const b=$("#k-"+k,f);b.hidden=!keep[k].length;b.innerHTML=keep[k].map((x,i)=>`<button type="button" class="th" data-rm="${k}" data-i="${i}" aria-label="Remove file">${/\.pdf$/.test(x.path)?"PDF":`<img alt="" data-path="${esc(x.path)}">`}<small>Remove</small></button>`).join("")}$$("[data-rm]",f).forEach(b=>b.onclick=()=>{keep[b.dataset.rm].splice(+b.dataset.i,1);show()});hydrate(f)};show();
 }
-function chargeForm(c,driver){
-  const n=!c;c=c||{driver_id:driver||null,kind:"fixed",start_week:S.week,end_week:driver?S.week:null};const once=c.end_week===c.start_week;
+function chargeForm(c,driver,p){
+  const n=!c;c=c||{driver_id:driver||null,kind:"fixed",start_week:S.week,end_week:driver&&!(p&&!p.once)?S.week:null,...(p?{name:p.name,kind:p.kind,amount:p.amount}:{})};const once=c.end_week===c.start_week;
   form(n?"Add charge":"Edit charge",`<label>Name<input name="cname" value="${esc(c.name)}" placeholder="Insurance, fuel, dispatch fee"></label><label>Driver<select name="driver">${drvOpts(c.driver_id,1)}</select></label>
   <div class="g2"><label>How it is counted<select name="kind">${[["fixed","Fixed amount, $"],["percent","Percent of gross, %"],["per_mile","Per mile, $"]].map(k=>`<option value="${k[0]}" ${k[0]===c.kind?"selected":""}>${k[1]}</option>`).join("")}</select></label><label>Amount<input name="amount" inputmode="decimal" value="${c.amount??""}"></label></div>
   <div class="g2"><label>Repeats<select name="rep"><option value="weekly">Every week</option><option value="once" ${once?"selected":""}>One time</option></select></label><label>Week of<input type="date" name="start" value="${c.start_week}"></label></div>${n?"":`<p class="hint">Editing also changes past weeks where this charge was used. For a new price, stop this charge and add a new one.</p>`}`,
@@ -384,7 +399,7 @@ function ready(title,note,url,name){
   if(!dlg.open)dlg.showModal()
 }
 async function exportAs(k,btn){
-  const rows=S.stmt?[calc(drv(S.stmt),S.week)]:weekRows(S.week).filter(r=>r.loads.length||r.total);
+  const rows=S.tab==="statement"?[calc(drv(S.sd),S.week)]:weekRows(S.week).filter(r=>r.loads.length||r.total);
   if(!rows.length)return toast("Nothing to export this week.");
   const p=payload(rows),t=btn.textContent;btn.disabled=true;btn.textContent="Working…";
   try{if(k==="link"){const u=await api.share(p);if(!u)return toast("Share links work after the database is connected.");ready("Link is ready","Anyone with this link can see this statement for 30 days. It does not include photos or BOLs.",u)}
@@ -395,15 +410,15 @@ async function exportAs(k,btn){
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;const v=b.dataset.v;
-  ({tab(){S.tab=v;S.stmt=null;render();scrollTo(0,0)},co(){if(v===S.cid)return;S.cid=v;S.stmt=null;S.filter="";S.drivers=S.loads=S.charges=[];try{localStorage.setItem("co",v)}catch(x){}bar();$("main").innerHTML=`<p class="mute">Loading…</p>`;refresh()},
-  week(){S.week=add(S.week,+v);refresh()},goWeek(){S.week=v;refresh()},thisWeek(){S.week=weekOf(today());refresh()},retry:refresh,back(){S.stmt=null;render()},stmt(){S.stmt=v;render();scrollTo(0,0)},
+  ({tab(){S.tab=v;render();scrollTo(0,0)},co(){if(v===S.cid)return;S.cid=v;S.sd=null;S.filter="";S.drivers=S.loads=S.charges=[];try{localStorage.setItem("co",v)}catch(x){}bar();$("main").innerHTML=`<p class="mute">Loading…</p>`;refresh()},
+  week(){S.week=add(S.week,+v);refresh()},goWeek(){S.week=v;refresh()},thisWeek(){S.week=weekOf(today());refresh()},retry:refresh,stmt(){S.sd=v;S.tab="statement";render();scrollTo(0,0)},preset(){chargeForm(null,S.sd,PRESETS[v])},
   settings,close(){dlg.close()},closeView(){$("#view").close()},
   addLoad(){S.drivers.some(d=>d.active)?loadForm(null,b.dataset.driver):(toast("Add a driver first."),driverForm())},editLoad(){loadForm(S.loads.find(l=>l.id===v))},addDriver(){driverForm()},editDriver(){driverForm(drv(v))},addCharge(){chargeForm(null,b.dataset.driver)},editCharge(){chargeForm(S.charges.find(c=>c.id===v))},
   pdf(){exportAs("pdf",b)},xlsx(){exportAs("xlsx",b)},link(){exportAs("link",b)},
   open(){const s=signed[b.dataset.path];if(!s)return toast("Still loading. Try again in a moment.");if(b.dataset.pdf)openUrl(s.u);else{$("#view img").src=s.u;$("#view").showModal()}}
   }[b.dataset.act]||(()=>{}))()
 });
-document.addEventListener("change",e=>{if(e.target.id==="filter"){S.filter=e.target.value;render()}});
+document.addEventListener("change",e=>{if(e.target.id==="filter"){S.filter=e.target.value;render()}if(e.target.id==="sd"){S.sd=e.target.value;render()}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.cid&&$("main")&&!dlg.open)refresh()});
 
 /* ---------- start ---------- */
