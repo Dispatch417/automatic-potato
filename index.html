@@ -146,6 +146,8 @@ const weekOf=i=>add(i,-((toD(i).getUTCDay()-WS+7)%7));
 const fmt=(i,y)=>i?toD(i).toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric",...(y?{year:"numeric"}:{})}):"";
 const range=w=>fmt(w)+" – "+fmt(add(w,6),1);
 const dname=d=>d?(d.type==="team"&&d.name2?d.name+" & "+d.name2:d.name):"Unknown driver";
+// who drove a team load: both, or one of the two
+const crewName=l=>{const d=drv(l.driver_id);return d&&d.type==="team"?(l.crew==="first"?d.name:l.crew==="second"&&d.name2?d.name2:dname(d)):dname(d)};
 const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",tonu:"TONU (paid)",cancelled:"Cancelled (not paid)"};
 const tg=()=>{const t=window.Telegram&&Telegram.WebApp;return t&&t.platform&&t.platform!=="unknown"?t:null};
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
@@ -212,7 +214,7 @@ function calc(d,w){
 const sum=(a,k)=>a.reduce((x,y)=>x+y[k],0);
 function weekRows(w){return S.drivers.map(d=>calc(d,w)).filter(r=>r.driver.active||r.loads.length)}
 function payload(rows){return{company:co().name,from:S.week,to:add(S.week,6),statements:rows.map(r=>({driver:dname(r.driver),type:r.driver.type,truck:r.driver.truck||"",
-  loads:[...r.paid].sort((a,b)=>((a.pickup_date||a.delivery_date)+(a.pickup_time||"")).localeCompare((b.pickup_date||b.delivery_date)+(b.pickup_time||""))).map(l=>({pickup:l.pickup_date||"",time:l.pickup_time||"",no:(l.load_no||"")+(l.status==="tonu"?" TONU":""),origin:l.origin||"",destination:l.destination||"",date:l.delivery_date,miles:+l.miles||0,rate:cents(l.rate)})),
+  loads:[...r.paid].sort((a,b)=>((a.pickup_date||a.delivery_date)+(a.pickup_time||"")).localeCompare((b.pickup_date||b.delivery_date)+(b.pickup_time||""))).map(l=>({driver:crewName(l),pickup:l.pickup_date||"",time:l.pickup_time||"",no:(l.load_no||"")+(l.status==="tonu"?" TONU":""),origin:l.origin||"",destination:l.destination||"",date:l.delivery_date,miles:+l.miles||0,rate:cents(l.rate)})),
   gross:r.gross,miles:r.miles,charges:r.charges.map(({name,basis,kind,rate,amount})=>({name,basis,kind,rate,amount})),total:r.total,net:r.net}))}}
 
 /* ---------- loading ---------- */
@@ -243,7 +245,7 @@ function bar(){
 }
 const weekNav=()=>`<div class="week"><button class="btn" data-act="week" data-v="-7" aria-label="Previous week">‹</button><div>${range(S.week)}<small>${S.week===weekOf(today())?"This week":`<button class="link" style="min-height:28px" data-act="thisWeek">Go to this week</button>`}</small></div><button class="btn" data-act="week" data-v="7" aria-label="Next week">›</button></div>`;
 const thumbs=l=>{const t=[...l.photos.map(f=>[f,"Load"]),...l.bols.map(f=>[f,"BOL"])];return t.length?`<div class="thumbs">${t.map(([f,k])=>`<button class="th" data-act="open" data-path="${esc(f.path)}" data-pdf="${/\.pdf$/.test(f.path)?1:""}" aria-label="Open ${k} file">${/\.pdf$/.test(f.path)?"PDF":`<img alt="" data-path="${esc(f.path)}">`}<small>${k}</small></button>`).join("")}</div>`:""};
-function loadCard(l){const c=cents(l.rate);return`<li class="card"><div class="row sp"><span class="mute">${esc(dname(drv(l.driver_id)))}${l.load_no?" · "+esc(l.load_no):""}</span><span class="tag ${l.status}">${STATUS[l.status]}</span></div>
+function loadCard(l){const c=cents(l.rate);return`<li class="card"><div class="row sp"><span class="mute">${esc(crewName(l))}${l.load_no?" · "+esc(l.load_no):""}</span><span class="tag ${l.status}">${STATUS[l.status]}</span></div>
   <div class="lane"><span>${esc(l.origin||"Origin")}</span><em class="num">${mi(l.miles)} mi</em><span>${esc(l.destination||"Destination")}</span></div>
   <div class="row sp num"><span><b>${usd(c)}</b> <span class="mute">${rpm(c,+l.miles)}/mi · delivers ${fmt(l.delivery_date)}</span></span><button class="btn" data-act="editLoad" data-v="${esc(l.id)}">Edit</button></div>${thumbs(l)}</li>`}
 function render(){
@@ -281,7 +283,7 @@ const PRESETS=[{name:"Dispatch fee",kind:"percent"},{name:"Administration fee",k
 const chargeNames=()=>{const out=[...PRESETS],seen=new Set(out.map(p=>p.name.toLowerCase()));[...S.charges].reverse().forEach(c=>{const k=c.name.toLowerCase();if(!seen.has(k)){seen.add(k);out.push({name:c.name,kind:c.kind,once:c.end_week===c.start_week?1:0})}});return out};
 const exportBar=()=>`<div class="row" style="margin-bottom:14px"><button class="btn" data-act="pdf">PDF 1</button><button class="btn" data-act="pdf2">PDF 2</button><button class="btn" data-act="xlsx">Excel</button><button class="btn" data-act="link">Share link</button></div>`;
 function stmtHtml(s){return`<h2>${esc(s.driver)}</h2><p class="mute">${s.type==="team"?"Team":"Solo"}${s.truck?" · Tractor "+esc(s.truck):""}</p>
-  <div class="scroll"><table class="num"><thead><tr><th>Date</th><th>Load</th><th class="r">Miles</th><th class="r">Rate</th><th class="r">Per mile</th></tr></thead><tbody>${s.loads.map(l=>`<tr><td style="white-space:nowrap">${fmt(l.date)}</td><td>${esc(l.origin||"–")} to ${esc(l.destination||"–")}${l.no?`<br><span class="mute">${esc(l.no)}</span>`:""}</td><td class="r">${mi(l.miles)}</td><td class="r">${usd(l.rate)}</td><td class="r">${rpm(l.rate,l.miles)}</td></tr>`).join("")||`<tr><td colspan="5" class="mute">No loads this week</td></tr>`}
+  <div class="scroll"><table class="num"><thead><tr><th>Date</th><th>Load</th><th class="r">Miles</th><th class="r">Rate</th><th class="r">Per mile</th></tr></thead><tbody>${s.loads.map(l=>`<tr><td style="white-space:nowrap">${fmt(l.date)}</td><td>${esc(l.origin||"–")} to ${esc(l.destination||"–")}${l.no?`<br><span class="mute">${esc(l.no)}</span>`:""}${l.driver&&l.driver!==s.driver?`<br><span class="mute">${esc(l.driver)}</span>`:""}</td><td class="r">${mi(l.miles)}</td><td class="r">${usd(l.rate)}</td><td class="r">${rpm(l.rate,l.miles)}</td></tr>`).join("")||`<tr><td colspan="5" class="mute">No loads this week</td></tr>`}
   <tr><th colspan="2">Gross</th><th class="r">${mi(s.miles)}</th><th class="r">${usd(s.gross)}</th><th class="r">${rpm(s.gross,s.miles)}</th></tr></tbody></table></div>
   ${s.charges.length?`<table class="num" style="margin-top:12px"><thead><tr><th>Charges</th><th></th><th class="r">Amount</th></tr></thead><tbody>${s.charges.map(c=>`<tr><td>${esc(c.name)}</td><td class="mute">${esc(c.basis)}</td><td class="r">-${usd(c.amount)}</td></tr>`).join("")}<tr><th colspan="2">Total charges</th><th class="r">-${usd(s.total)}</th></tr></tbody></table>`:""}
   <div class="net num"><span>Net pay</span><b class="${s.net<0?"neg":""}">${usd(s.net)}</b></div>`}
@@ -322,7 +324,7 @@ function loadForm(l,driver){
   l=l||{driver_id:driver||S.filter,delivery_date:inWeek?now:S.week,pickup_date:inWeek?now:S.week,status:"booked",photos:[],bols:[]};
   const keep={photos:[...l.photos],bols:[...l.bols]};
   const files=(k,label,accept)=>`<div class="fld"><span>${label}</span><div class="thumbs" id="k-${k}" style="margin:0"></div><input type="file" name="${k}" aria-label="${label}" accept="${accept}" multiple></div>`;
-  const f=form(n?"Add load":"Edit load",`<label>Driver<select name="driver">${drvOpts(l.driver_id)}</select></label>
+  const f=form(n?"Add load":"Edit load",`<label>Driver<select name="driver">${drvOpts(l.driver_id)}</select></label><label id="who">Who drove this load<select name="crew"></select></label>
   <div class="g3"><label>Miles<input name="miles" inputmode="decimal" value="${l.miles??""}"></label><label>Rate, $<input name="rate" inputmode="decimal" value="${l.rate??""}"></label><label>Per mile, $<input name="rpm" inputmode="decimal" value="${l.miles>0?(l.rate/l.miles).toFixed(2):""}"></label></div><p class="hint" style="margin-top:-8px">Enter miles and one of the two prices. The other is calculated.</p>
   <div class="g2"><label>From<input name="origin" value="${esc(l.origin)}" placeholder="City, ST"></label><label>To<input name="destination" value="${esc(l.destination)}" placeholder="City, ST"></label></div>
   <div class="g2"><label>Pickup date<input type="date" name="pickup" value="${l.pickup_date||""}"></label><label>Delivery date<input type="date" name="delivery" value="${l.delivery_date}"></label></div><p class="hint" style="margin-top:-8px">The delivery date decides which week the load counts in.</p>
@@ -331,13 +333,14 @@ function loadForm(l,driver){
   async e=>{
     const driver_id=must(e.driver.value,"Choose a driver."),miles=must(num(e.miles.value),"Enter the miles as a number."),rate=must(num(e.rate.value),"Enter the rate as a number."),delivery=must(e.delivery.value,"Choose the delivery date.");
     if(e.pickup.value&&e.pickup.value>delivery)throw new Error("Delivery date is before the pickup date.");
-    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,pickup_time:e.ptime.value.trim()||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
+    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,crew:e.crew.value||null,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,pickup_time:e.ptime.value.trim()||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
     try{for(const k of["photos","bols"])for(const file of e[k].files){const[b,x]=await shrink(file),p=S.cid+"/"+row.id+"/"+uid()+"."+x;await api.upload(p,b);added.push(p);row[k].push({path:p})}
       await api.save("loads",row)}catch(x){api.drop(added).catch(()=>{});throw x}
     const have=new Set([...row.photos,...row.bols].map(x=>x.path));api.drop([...l.photos,...l.bols].map(x=>x.path).filter(p=>!have.has(p))).catch(()=>{});
     if(weekOf(delivery)!==S.week){S.week=weekOf(delivery)}toast("Load saved")
   },n?{}:{extra:[{label:"Delete",confirm:"Tap again to delete",red:1,fn:async()=>{await api.remove("loads",l.id);api.drop([...l.photos,...l.bols].map(x=>x.path)).catch(()=>{})}}]});
   const E=f.elements;let last="rate";
+  const who=v=>{const d=drv(E.driver.value),t=d&&d.type==="team"&&d.name2;$("#who",f).style.display=t?"grid":"none";E.crew.innerHTML=t?[["","Both drivers"],["first",d.name],["second",d.name2]].map(o=>`<option value="${o[0]}" ${o[0]===v?"selected":""}>${esc(o[1])}</option>`).join(""):`<option value=""></option>`};who(l.crew||"");E.driver.onchange=()=>who("");
   const sync=()=>{const m=num(E.miles.value);if(!(m>0))return;if(last==="rpm"){const r=num(E.rpm.value,1);if(r>=0&&r!==null)E.rate.value=(m*r).toFixed(2)}else{const r=num(E.rate.value);if(r>=0&&r!==null)E.rpm.value=(r/m).toFixed(2)}};
   E.miles.oninput=sync;E.rate.oninput=()=>{last="rate";sync()};E.rpm.oninput=()=>{last="rpm";sync()};
   const show=()=>{for(const k in keep){const b=$("#k-"+k,f);b.hidden=!keep[k].length;b.innerHTML=keep[k].map((x,i)=>`<button type="button" class="th" data-rm="${k}" data-i="${i}" aria-label="Remove file">${/\.pdf$/.test(x.path)?"PDF":`<img alt="" data-path="${esc(x.path)}">`}<small>Remove</small></button>`).join("")}$$("[data-rm]",f).forEach(b=>b.onclick=()=>{keep[b.dataset.rm].splice(+b.dataset.i,1);show()});hydrate(f)};show();
@@ -379,7 +382,7 @@ async function makePdf(p){
     d.setFillColor(220,235,250);d.rect(0,0,612,92,"F");y=40;T(p.company,L,{b:1,z:17});T("Weekly statement",R,{a:"right",c:mut});y=62;T(s.driver,L,{b:1,z:12});T(range(p.from),R,{a:"right",b:1});y=78;T((s.type==="team"?"Team":"Solo")+(s.truck?", truck "+s.truck:""),L,{c:mut,z:9});
     const head=()=>{T("Date",L,{b:1,c:mut,z:9});T("Load",96,{b:1,c:mut,z:9});T("Miles",420,{b:1,a:"right",c:mut,z:9});T("Rate",500,{b:1,a:"right",c:mut,z:9});T("Per mile",R,{b:1,a:"right",c:mut,z:9});y+=6;rule();y+=15};
     y=120;head();
-    s.loads.forEach(l=>{d.setFont("helvetica","normal");d.setFontSize(10);const q=d.splitTextToSize(t((l.origin||"-")+" to "+(l.destination||"-")+(l.no?"  ("+l.no+")":"")),270),h=q.length*12+10;if(y+h>745){d.addPage();y=54;head()}
+    s.loads.forEach(l=>{d.setFont("helvetica","normal");d.setFontSize(10);const q=d.splitTextToSize(t((l.origin||"-")+" to "+(l.destination||"-")+(l.no?"  ("+l.no+")":"")+(l.driver&&l.driver!==s.driver?", "+l.driver:"")),270),h=q.length*12+10;if(y+h>745){d.addPage();y=54;head()}
       T(fmt(l.date),L);T(mi(l.miles),420,{a:"right"});T(usd(l.rate),500,{a:"right"});T(rpm(l.rate,l.miles).replace("–","-"),R,{a:"right"});const y0=y;q.forEach(z=>{T(z,96);y+=12});y=y0+h-10;rule();y+=14});
     if(!s.loads.length){T("No loads this week",L,{c:mut});y+=18}
     need(30);T("Gross",L,{b:1});T(mi(s.miles),420,{a:"right",b:1});T(usd(s.gross),500,{a:"right",b:1});T(rpm(s.gross,s.miles).replace("–","-"),R,{a:"right",b:1});y+=34;
@@ -405,7 +408,7 @@ async function makePdf2(p){
     d.setFont("helvetica","normal");d.setFontSize(27);let N=d.splitTextToSize(t(p.company),400);N.forEach((q,k)=>d.text(q,36,74+k*30,{align:"left"}));
     d.setFont("helvetica","bold");d.setFontSize(14);d.text(t(fmt(p.from)+" - "+fmt(add(p.from,6))),756,74,{align:"right"});
     y=74+N.length*30-4;head();
-    s.loads.forEach((l,k)=>{const v=[k+1,l.no,pickupText(l),city(l.origin),city(l.destination),mi(l.miles),l.miles>0?rpm(l.rate,l.miles):"-",usd(l.rate),s.driver],h=Math.max(20,...v.map((q,j)=>lines(j,q)*11+9));if(y+h>560){d.addPage();y=40;head()}v.forEach((q,j)=>cell(j,1,h,q));y+=h});
+    s.loads.forEach((l,k)=>{const v=[k+1,l.no,pickupText(l),city(l.origin),city(l.destination),mi(l.miles),l.miles>0?rpm(l.rate,l.miles):"-",usd(l.rate),l.driver||s.driver],h=Math.max(20,...v.map((q,j)=>lines(j,q)*11+9));if(y+h>560){d.addPage();y=40;head()}v.forEach((q,j)=>cell(j,1,h,q));y+=h});
     if(!s.loads.length){cell(0,9,20,"No loads this week");y+=20}
     const row=(a,b,o={})=>{if(y+19>570){d.addPage();y=40}cell(4,3,19,a,{b:o.b});cell(7,1,19,b,{b:1,fill:o.y?[255,255,0]:null});y+=19};
     row("Total Gross:",usd(s.gross),{b:1,y:1});s.charges.forEach(c=>row(chargeLabel(c),c.amount?"-"+usd(c.amount):usd(0)));row("Total Payment:",usd(s.net),{b:1,y:1});
@@ -425,7 +428,7 @@ async function makeXlsx(p){
     w.mergeCells("F3:I3");put("F3",fmt(p.from)+" - "+fmt(add(p.from,6)),{z:14,b:1,plain:1,al:{horizontal:"right",vertical:"middle"}});
     HEAD.forEach((h,i)=>put("ABCDEFGHI"[i]+5,h,{b:1,z:11,f:"FF367DA2",c:"FFFFFFFF"}));w.getRow(5).height=20;
     let r=6;s.loads.forEach((l,i)=>{put("A"+r,i+1);put("B"+r,l.no);put("C"+r,pickupText(l));put("D"+r,city(l.origin));put("E"+r,city(l.destination));put("F"+r,l.miles,{m:"#,##0"});
-      put("G"+r,{formula:`IF(F${r}>0,H${r}/F${r},"")`,result:l.miles>0?l.rate/100/l.miles:""},{m:M});put("H"+r,l.rate/100,{m:M});put("I"+r,s.driver);w.getRow(r).height=s.driver.length>24?28:18;r++});
+      put("G"+r,{formula:`IF(F${r}>0,H${r}/F${r},"")`,result:l.miles>0?l.rate/100/l.miles:""},{m:M});put("H"+r,l.rate/100,{m:M});put("I"+r,l.driver||s.driver);w.getRow(r).height=(l.driver||s.driver).length>26?28:18;r++});
     if(!s.loads.length){w.mergeCells(`A${r}:G${r}`);put("A"+r,"No loads this week");put("H"+r,0,{m:M});put("I"+r,s.driver);r++}
     const last=r-1,g=r,row=(a,v,o={})=>{w.mergeCells(`E${r}:G${r}`);put("E"+r,a,{b:o.b});put("H"+r,v,{b:1,m:M,f:o.y?"FFFFFF00":0});w.getRow(r).height=17;r++};
     row("Total Gross:",{formula:`SUM(H6:H${last})`,result:s.gross/100},{b:1,y:1});
