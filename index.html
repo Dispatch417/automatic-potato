@@ -67,7 +67,7 @@ button.card:hover{border-color:#9dbfe2}
 .lane em:before,.lane em:after{content:"";position:absolute;bottom:-5px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
 .lane em:before{left:0;background:#fff;border:2px solid var(--blue)}.lane em:after{right:0}
 .tag{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--gray);white-space:nowrap}
-.tag.delivered{background:#def2e7;color:var(--green)}.tag.in_transit{background:var(--sky);color:var(--blue-d)}.tag.cancelled{background:#fbe5e3;color:var(--red)}
+.tag.delivered{background:#def2e7;color:var(--green)}.tag.in_transit{background:var(--sky);color:var(--blue-d)}.tag.tonu{background:#fff0cc;color:#7a4d00}.tag.cancelled{background:#fbe5e3;color:var(--red)}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .th{width:64px;height:64px;border-radius:9px;border:1px solid var(--line);background:var(--sky2);overflow:hidden;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--blue-d);position:relative;padding:0}
 .th img{width:100%;height:100%;object-fit:cover}
@@ -146,7 +146,7 @@ const weekOf=i=>add(i,-((toD(i).getUTCDay()-WS+7)%7));
 const fmt=(i,y)=>i?toD(i).toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric",...(y?{year:"numeric"}:{})}):"";
 const range=w=>fmt(w)+" – "+fmt(add(w,6),1);
 const dname=d=>d?(d.type==="team"&&d.name2?d.name+" & "+d.name2:d.name):"Unknown driver";
-const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",cancelled:"Cancelled"};
+const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",tonu:"TONU (paid)",cancelled:"Cancelled (not paid)"};
 const tg=()=>{const t=window.Telegram&&Telegram.WebApp;return t&&t.platform&&t.platform!=="unknown"?t:null};
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
 const say=e=>{const m=e&&e.message||String(e);return /fetch|network|load failed/i.test(m)?"No connection to the database. Check your internet and try again.":m};
@@ -167,7 +167,7 @@ function cloud(sb){
     async companies(){return ok(await sb.from("companies").select("*").order("sort"))},
     async drivers(c){return ok(await sb.from("drivers").select("*").eq("company_id",c).order("name"))},
     async charges(c){return ok(await sb.from("charges").select("*").eq("company_id",c).order("created_at"))},
-    async loads(c,a,b){let out=[];for(let i=0;;i+=1000){const p=ok(await sb.from("loads").select("*").eq("company_id",c).gte("delivery_date",a).lte("delivery_date",b).order("delivery_date").order("id").range(i,i+999));out=out.concat(p);if(p.length<1000)return out}},
+    async loads(c,a,b){let out=[];for(let i=0;;i+=1000){const p=ok(await sb.from("loads").select("*").eq("company_id",c).gte("delivery_date",a).lte("delivery_date",b).order("delivery_date").order("created_at").order("id").range(i,i+999));out=out.concat(p);if(p.length<1000)return out}},
     async save(t,row){return ok(await sb.from(t).upsert(row).select().single())},
     async remove(t,id){ok(await sb.from(t).delete().eq("id",id))},
     async upload(path,blob){ok(await sb.storage.from("files").upload(path,blob,{contentType:blob.type}));return path},
@@ -212,7 +212,7 @@ function calc(d,w){
 const sum=(a,k)=>a.reduce((x,y)=>x+y[k],0);
 function weekRows(w){return S.drivers.map(d=>calc(d,w)).filter(r=>r.driver.active||r.loads.length)}
 function payload(rows){return{company:co().name,from:S.week,to:add(S.week,6),statements:rows.map(r=>({driver:dname(r.driver),type:r.driver.type,truck:r.driver.truck||"",
-  loads:r.paid.map(l=>({no:l.load_no||"",origin:l.origin||"",destination:l.destination||"",date:l.delivery_date,miles:+l.miles||0,rate:cents(l.rate)})),
+  loads:r.paid.map(l=>({no:(l.load_no||"")+(l.status==="tonu"?" TONU":""),origin:l.origin||"",destination:l.destination||"",date:l.delivery_date,miles:+l.miles||0,rate:cents(l.rate)})),
   gross:r.gross,miles:r.miles,charges:r.charges.map(({name,basis,amount})=>({name,basis,amount})),total:r.total,net:r.net}))}}
 
 /* ---------- loading ---------- */
