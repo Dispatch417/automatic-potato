@@ -253,12 +253,12 @@ function render(){
   }else if(S.tab==="statement"){
     const R=weekRows(S.week);if(!R.some(x=>x.driver.id===S.sd))S.sd=((R.find(x=>x.loads.length)||R[0]||{}).driver||{}).id||null;
     if(!S.sd){m.innerHTML=weekNav()+`<div class="empty"><h2>Add a driver first</h2><p>A statement is made for each driver, every week.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`;return}
-    const x=calc(drv(S.sd),S.week),have=new Set(x.charges.map(c=>c.name.toLowerCase())),P=PRESETS.map((p,i)=>[p,i]).filter(([p])=>!have.has(p.name.toLowerCase()));
+    const x=calc(drv(S.sd),S.week),have=new Set(x.charges.map(c=>c.name.toLowerCase())),P=chargeNames().map((p,i)=>[p,i]).filter(([p])=>!have.has(p.name.toLowerCase()));
     m.innerHTML=weekNav()+`<label style="margin-bottom:14px">Driver<select id="sd">${R.map(q=>`<option value="${esc(q.driver.id)}" ${q.driver.id===S.sd?"selected":""}>${esc(dname(q.driver))}</option>`).join("")}</select></label>
     <section class="panel"><h2>${esc(dname(x.driver))}</h2><p class="mute">${x.driver.type==="team"?"Team":"Solo"}${x.driver.truck?" · Truck "+esc(x.driver.truck):""} · ${x.paid.length} loads · ${mi(x.miles)} mi</p>
     <ul class="lines num"><li><div><span><b>Weekly gross</b></span><b>${usd(x.gross)}</b></div></li>${x.charges.map(c=>`<li><button data-act="editCharge" data-v="${esc(c.id)}"><span>${esc(c.name)}<small>${esc(c.basis)} · Edit</small></span><b class="neg">-${usd(c.amount)}</b></button></li>`).join("")}<li><div><span><b>Total charges</b></span><b class="neg">${x.total?"-":""}${usd(x.total)}</b></div></li></ul>
     <div class="net num"><span>Net pay</span><b class="${x.net<0?"neg":""}">${usd(x.net)}</b></div></section>
-    <section class="panel"><h2>Add a charge</h2><div class="chips">${P.map(([p,i])=>`<button data-act="preset" data-v="${i}">${p.name}</button>`).join("")}<button data-act="addCharge" data-driver="${esc(S.sd)}">Other</button></div></section>${exportBar()}
+    <section class="panel"><h2>Add a charge</h2><div class="chips">${P.map(([p,i])=>`<button data-act="preset" data-v="${i}">${esc(p.name)}</button>`).join("")}<button data-act="addCharge" data-driver="${esc(S.sd)}">+ New charge</button></div><p class="hint" style="margin-top:10px">You type the amount or percent each time. A new charge you create is added to this list.</p></section>${exportBar()}
     <div class="row sp" style="margin:18px 0 10px"><h2>Loads this week</h2><button class="btn" data-act="addLoad" data-driver="${esc(S.sd)}">Add load</button></div>${x.loads.length?`<ul class="list">${x.loads.map(loadCard).join("")}</ul>`:`<p class="mute">No loads this week.</p>`}`;
   }else if(S.tab==="gross"){
     const R=weekRows(S.week),g=sum(R,"gross"),t=sum(R,"total"),ml=sum(R,"miles"),n=R.reduce((a,r)=>a+r.paid.length,0);
@@ -274,7 +274,9 @@ function render(){
   }
   hydrate(m);
 }
-const PRESETS=[{name:"Dispatch fee",kind:"percent",amount:8},{name:"ELD",kind:"fixed"},{name:"Insurance",kind:"fixed"},{name:"Drug test",kind:"fixed",once:1},{name:"Fuel",kind:"fixed",once:1},{name:"Tolls",kind:"fixed",once:1},{name:"Cash advance",kind:"fixed",once:1}];
+const PRESETS=[{name:"Dispatch fee",kind:"percent"},{name:"ELD",kind:"fixed"},{name:"Insurance",kind:"fixed"},{name:"Late fee",kind:"fixed",once:1},{name:"Drug test",kind:"fixed",once:1},{name:"Fuel",kind:"fixed",once:1},{name:"Tolls",kind:"fixed",once:1},{name:"Cash advance",kind:"fixed",once:1}];
+// built-in names plus every name already used in this company; amounts are always typed by the user
+const chargeNames=()=>{const out=[...PRESETS],seen=new Set(out.map(p=>p.name.toLowerCase()));[...S.charges].reverse().forEach(c=>{const k=c.name.toLowerCase();if(!seen.has(k)){seen.add(k);out.push({name:c.name,kind:c.kind,once:c.end_week===c.start_week?1:0})}});return out};
 const exportBar=()=>`<div class="row" style="margin-bottom:14px"><button class="btn" data-act="pdf">PDF</button><button class="btn" data-act="xlsx">Excel</button><button class="btn" data-act="link">Share link</button></div>`;
 function stmtHtml(s){return`<h2>${esc(s.driver)}</h2><p class="mute">${s.type==="team"?"Team":"Solo"}${s.truck?" · Truck "+esc(s.truck):""}</p>
   <div class="scroll"><table class="num"><thead><tr><th>Date</th><th>Load</th><th class="r">Miles</th><th class="r">Rate</th><th class="r">Per mile</th></tr></thead><tbody>${s.loads.map(l=>`<tr><td style="white-space:nowrap">${fmt(l.date)}</td><td>${esc(l.origin||"–")} to ${esc(l.destination||"–")}${l.no?`<br><span class="mute">${esc(l.no)}</span>`:""}</td><td class="r">${mi(l.miles)}</td><td class="r">${usd(l.rate)}</td><td class="r">${rpm(l.rate,l.miles)}</td></tr>`).join("")||`<tr><td colspan="5" class="mute">No loads this week</td></tr>`}
@@ -338,14 +340,15 @@ function loadForm(l,driver){
   const show=()=>{for(const k in keep){const b=$("#k-"+k,f);b.hidden=!keep[k].length;b.innerHTML=keep[k].map((x,i)=>`<button type="button" class="th" data-rm="${k}" data-i="${i}" aria-label="Remove file">${/\.pdf$/.test(x.path)?"PDF":`<img alt="" data-path="${esc(x.path)}">`}<small>Remove</small></button>`).join("")}$$("[data-rm]",f).forEach(b=>b.onclick=()=>{keep[b.dataset.rm].splice(+b.dataset.i,1);show()});hydrate(f)};show();
 }
 function chargeForm(c,driver,p){
-  const n=!c;c=c||{driver_id:driver||null,kind:"fixed",start_week:S.week,end_week:driver&&!(p&&!p.once)?S.week:null,...(p?{name:p.name,kind:p.kind,amount:p.amount}:{})};const once=c.end_week===c.start_week;
-  form(n?"Add charge":"Edit charge",`<label>Name<input name="cname" value="${esc(c.name)}" placeholder="Insurance, fuel, dispatch fee"></label><label>Driver<select name="driver">${drvOpts(c.driver_id,1)}</select></label>
+  const n=!c;c=c||{driver_id:driver||null,kind:"fixed",start_week:S.week,end_week:driver&&!(p&&!p.once)?S.week:null,...(p?{name:p.name,kind:p.kind }:{})};const once=c.end_week===c.start_week;
+  const f=form(n?"Add charge":"Edit charge",`<label>Name<input name="cname" value="${esc(c.name)}" placeholder="Insurance, fuel, dispatch fee"></label><label>Driver<select name="driver">${drvOpts(c.driver_id,1)}</select></label>
   <div class="g2"><label>How it is counted<select name="kind">${[["fixed","Fixed amount, $"],["percent","Percent of gross, %"],["per_mile","Per mile, $"]].map(k=>`<option value="${k[0]}" ${k[0]===c.kind?"selected":""}>${k[1]}</option>`).join("")}</select></label><label>Amount<input name="amount" inputmode="decimal" value="${c.amount??""}"></label></div>
   <div class="g2"><label>Repeats<select name="rep"><option value="weekly">Every week</option><option value="once" ${once?"selected":""}>One time</option></select></label><label>Week of<input type="date" name="start" value="${c.start_week}"></label></div>${n?"":`<p class="hint">Editing also changes past weeks where this charge was used. For a new price, stop this charge and add a new one.</p>`}`,
   async e=>{const name=must(e.cname.value.trim(),"Enter a name for the charge."),amount=must(num(e.amount.value),"Enter the amount as a number."),start=weekOf(must(e.start.value,"Choose the week."));if(e.kind.value==="percent"&&amount>100)throw new Error("Percent cannot be more than 100.");
     if(e.rep.value!=="once"&&!once&&c.end_week&&c.end_week<start)throw new Error("This charge stopped before that week. Add a new charge instead.");
     await api.save("charges",{id:c.id||uid(),company_id:S.cid,driver_id:e.driver.value||null,name,kind:e.kind.value,amount,start_week:start,end_week:e.rep.value==="once"?start:once?null:c.end_week||null})},
   n?{}:{extra:[...(!c.end_week&&c.start_week<weekOf(today())?[{label:"Stop from this week",fn:()=>api.save("charges",{...c,end_week:add(weekOf(today()),-7)})}]:[]),{label:"Delete",confirm:"Tap again to delete",red:1,fn:()=>api.remove("charges",c.id)}]});
+  if(p)f.elements.amount.focus();
 }
 function settings(){
   form("Settings",`<div class="fld"><span>Company names</span>${S.companies.map((c,i)=>`<input name="co${i}" aria-label="Company ${i+1}" value="${esc(c.name)}">`).join("")}</div>`,
@@ -411,7 +414,7 @@ async function exportAs(k,btn){
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;const v=b.dataset.v;
   ({tab(){S.tab=v;render();scrollTo(0,0)},co(){if(v===S.cid)return;S.cid=v;S.sd=null;S.filter="";S.drivers=S.loads=S.charges=[];try{localStorage.setItem("co",v)}catch(x){}bar();$("main").innerHTML=`<p class="mute">Loading…</p>`;refresh()},
-  week(){S.week=add(S.week,+v);refresh()},goWeek(){S.week=v;refresh()},thisWeek(){S.week=weekOf(today());refresh()},retry:refresh,stmt(){S.sd=v;S.tab="statement";render();scrollTo(0,0)},preset(){chargeForm(null,S.sd,PRESETS[v])},
+  week(){S.week=add(S.week,+v);refresh()},goWeek(){S.week=v;refresh()},thisWeek(){S.week=weekOf(today());refresh()},retry:refresh,stmt(){S.sd=v;S.tab="statement";render();scrollTo(0,0)},preset(){chargeForm(null,S.sd,chargeNames()[v])},
   settings,close(){dlg.close()},closeView(){$("#view").close()},
   addLoad(){S.drivers.some(d=>d.active)?loadForm(null,b.dataset.driver):(toast("Add a driver first."),driverForm())},editLoad(){loadForm(S.loads.find(l=>l.id===v))},addDriver(){driverForm()},editDriver(){driverForm(drv(v))},addCharge(){chargeForm(null,b.dataset.driver)},editCharge(){chargeForm(S.charges.find(c=>c.id===v))},
   pdf(){exportAs("pdf",b)},xlsx(){exportAs("xlsx",b)},link(){exportAs("link",b)},
