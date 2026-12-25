@@ -149,6 +149,8 @@ const range=w=>fmt(w)+" – "+fmt(add(w,6),1);
 const dname=d=>d?(d.type==="team"&&d.name2?d.name+" & "+d.name2:d.name):"Unknown driver";
 // who drove a team load: both, or one of the two
 const crewName=l=>{const d=drv(l.driver_id);return d&&d.type==="team"?(l.crew==="first"?d.name:l.crew==="second"&&d.name2?d.name2:dname(d)):dname(d)+(d&&l.partner?" & "+l.partner:"")};
+// a load belongs to the week it was picked up in (same rule as loads.work_date in the database)
+const wd=l=>l.pickup_date||l.delivery_date;
 const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",tonu:"TONU (paid)",cancelled:"Cancelled (not paid)"};
 const tg=()=>{const t=window.Telegram&&Telegram.WebApp;return t&&t.platform&&t.platform!=="unknown"?t:null};
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
@@ -170,7 +172,7 @@ function cloud(sb){
     async companies(){return ok(await sb.from("companies").select("*").order("sort"))},
     async drivers(c){return ok(await sb.from("drivers").select("*").eq("company_id",c).order("name"))},
     async charges(c){return ok(await sb.from("charges").select("*").eq("company_id",c).order("created_at"))},
-    async loads(c,a,b){let out=[];for(let i=0;;i+=1000){const p=ok(await sb.from("loads").select("*").eq("company_id",c).gte("delivery_date",a).lte("delivery_date",b).order("delivery_date").order("created_at").order("id").range(i,i+999));out=out.concat(p);if(p.length<1000)return out}},
+    async loads(c,a,b){let out=[];for(let i=0;;i+=1000){const p=ok(await sb.from("loads").select("*").eq("company_id",c).gte("work_date",a).lte("work_date",b).order("work_date").order("created_at").order("id").range(i,i+999));out=out.concat(p);if(p.length<1000)return out}},
     async save(t,row){return ok(await sb.from(t).upsert(row).select().single())},
     async remove(t,id){ok(await sb.from(t).delete().eq("id",id))},
     async upload(path,blob){ok(await sb.storage.from("files").upload(path,blob,{contentType:blob.type}));return path},
@@ -191,7 +193,7 @@ function demo(){
   const T={companies:cs,drivers:D,loads:L,charges:H},cp=x=>JSON.parse(JSON.stringify(x));
   return{session:async()=>({}),isMember:async()=>true,signOut:async()=>toast("Demo has no sign-in."),setPassword:async()=>{throw new Error("Works after setup.")},
     companies:async()=>cp(cs),drivers:async c=>cp(D.filter(x=>x.company_id===c)),charges:async c=>cp(H.filter(x=>x.company_id===c)),
-    loads:async(c,a,b)=>cp(L.filter(x=>x.company_id===c&&x.delivery_date>=a&&x.delivery_date<=b).sort((p,q)=>p.delivery_date.localeCompare(q.delivery_date))),
+    loads:async(c,a,b)=>cp(L.filter(x=>x.company_id===c&&wd(x)>=a&&wd(x)<=b).sort((p,q)=>wd(p).localeCompare(wd(q)))),
     async save(t,r){const a=T[t],i=a.findIndex(x=>x.id===r.id);if(i<0)a.push(cp(r));else a[i]={...a[i],...cp(r)};return r},
     async remove(t,id){if(t==="drivers"&&(L.some(x=>x.driver_id===id)||H.some(x=>x.driver_id===id)))throw new Error("violates foreign key constraint");T[t].splice(T[t].findIndex(x=>x.id===id),1)},
     async upload(p,b){F[p]=URL.createObjectURL(b);return p},drop:async()=>{},sign:async p=>Object.fromEntries(p.map(x=>[x,F[x]])),
@@ -206,7 +208,7 @@ const co=()=>S.companies.find(c=>c.id===S.cid), drv=id=>S.drivers.find(d=>d.id==
 const applies=(c,d,w)=>(!c.driver_id||c.driver_id===d.id)&&c.start_week<=w&&(!c.end_week||c.end_week>=w);
 const basis=c=>c.kind==="percent"?+c.amount+"% of gross":c.kind==="per_mile"?"$"+(+c.amount)+" per mile":"Fixed";
 function calc(d,w){
-  const end=add(w,6),loads=S.loads.filter(l=>l.driver_id===d.id&&l.delivery_date>=w&&l.delivery_date<=end),paid=loads.filter(l=>l.status!=="cancelled");
+  const end=add(w,6),loads=S.loads.filter(l=>l.driver_id===d.id&&wd(l)>=w&&wd(l)<=end),paid=loads.filter(l=>l.status!=="cancelled");
   const gross=paid.reduce((a,l)=>a+cents(l.rate),0),miles=paid.reduce((a,l)=>a+(+l.miles||0),0);
   const charges=d.active||loads.length?S.charges.filter(c=>applies(c,d,w)).map(c=>({id:c.id,name:c.name,basis:basis(c),kind:c.kind,rate:+c.amount,amount:c.kind==="percent"?Math.round(gross*c.amount/100+1e-7):c.kind==="per_mile"?Math.round(miles*c.amount*100+1e-7):cents(c.amount)})):[];
   const total=charges.reduce((a,c)=>a+c.amount,0);
@@ -246,19 +248,19 @@ function bar(){
 }
 // when the open week is empty, offer the latest earlier week that has loads
 function lastWeek(id){
-  const end=add(S.week,6),L=S.loads.filter(l=>!id||l.driver_id===id);if(!L.length||L.some(l=>l.delivery_date>=S.week&&l.delivery_date<=end))return"";
-  const w=weekOf(L.reduce((a,l)=>l.delivery_date>a?l.delivery_date:a,"")),n=L.filter(l=>weekOf(l.delivery_date)===w).length;
+  const end=add(S.week,6),L=S.loads.filter(l=>!id||l.driver_id===id);if(!L.length||L.some(l=>wd(l)>=S.week&&wd(l)<=end))return"";
+  const w=weekOf(L.reduce((a,l)=>wd(l)>a?wd(l):a,"")),n=L.filter(l=>weekOf(wd(l))===w).length;
   return`<button class="btn jump" data-act="goWeek" data-v="${w}"><span>No loads in this week.<b>Open ${range(w)} (${n} loads)</b></span></button>`}
 const weekNav=id=>weekBar()+lastWeek(id);
 const weekBar=()=>`<div class="week"><button class="btn" data-act="week" data-v="-7" aria-label="Previous week">‹</button><div>${range(S.week)}<small>${S.week===weekOf(today())?"This week":`<button class="link" style="min-height:28px" data-act="thisWeek">Go to this week</button>`}</small></div><button class="btn" data-act="week" data-v="7" aria-label="Next week">›</button></div>`;
 const thumbs=l=>{const t=[...l.photos.map(f=>[f,"Load"]),...l.bols.map(f=>[f,"BOL"])];return t.length?`<div class="thumbs">${t.map(([f,k])=>`<button class="th" data-act="open" data-path="${esc(f.path)}" data-pdf="${/\.pdf$/.test(f.path)?1:""}" aria-label="Open ${k} file">${/\.pdf$/.test(f.path)?"PDF":`<img alt="" data-path="${esc(f.path)}">`}<small>${k}</small></button>`).join("")}</div>`:""};
 function loadCard(l){const c=cents(l.rate);return`<li class="card"><div class="row sp"><span class="mute">${esc(crewName(l))}${l.load_no?" · "+esc(l.load_no):""}</span><span class="tag ${l.status}">${STATUS[l.status]}</span></div>
   <div class="lane"><span>${esc(l.origin||"Origin")}</span><em class="num">${mi(l.miles)} mi</em><span>${esc(l.destination||"Destination")}</span></div>
-  <div class="row sp num"><span><b>${usd(c)}</b> <span class="mute">${rpm(c,+l.miles)}/mi · delivers ${fmt(l.delivery_date)}</span></span><button class="btn" data-act="editLoad" data-v="${esc(l.id)}">Edit</button></div>${thumbs(l)}</li>`}
+  <div class="row sp num"><span><b>${usd(c)}</b> <span class="mute">${rpm(c,+l.miles)}/mi · ${l.pickup_date?"picked up "+fmt(l.pickup_date):"delivers "+fmt(l.delivery_date)}</span></span><button class="btn" data-act="editLoad" data-v="${esc(l.id)}">Edit</button></div>${thumbs(l)}</li>`}
 function render(){
   const m=$("main");if(!m)return;bar();
   if(S.tab==="loads"){
-    const e=add(S.week,6);if(S.filter&&!drv(S.filter))S.filter="";let L=S.loads.filter(l=>l.delivery_date>=S.week&&l.delivery_date<=e);if(S.filter&&!drv(S.filter))S.filter="";if(S.filter)L=L.filter(l=>l.driver_id===S.filter);
+    const e=add(S.week,6);if(S.filter&&!drv(S.filter))S.filter="";let L=S.loads.filter(l=>wd(l)>=S.week&&wd(l)<=e);if(S.filter&&!drv(S.filter))S.filter="";if(S.filter)L=L.filter(l=>l.driver_id===S.filter);
     m.innerHTML=weekNav(S.filter)+`<div class="row sp" style="margin-bottom:14px;flex-wrap:nowrap"><select id="filter" aria-label="Filter by driver"><option value="">All drivers</option>${S.drivers.map(d=>`<option value="${esc(d.id)}" ${d.id===S.filter?"selected":""}>${esc(dname(d))}</option>`).join("")}</select><button class="btn pri" style="flex:none" data-act="addLoad">Add load</button></div>`+
     (L.length?`<ul class="list">${L.map(loadCard).join("")}</ul>`:S.drivers.length?`<div class="empty"><h2>No loads this week</h2><p>Add a load to start the weekly gross.</p></div>`:`<div class="empty"><h2>Add a driver first</h2><p>Every load belongs to a driver.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`);
   }else if(S.tab==="statement"){
@@ -333,7 +335,7 @@ function loadForm(l,driver){
   const f=form(n?"Add load":"Edit load",`<label>Driver<select name="driver">${drvOpts(l.driver_id)}</select></label><label id="who">Who drove this load<select name="crew"></select></label><label id="mate">Team partner (optional)<input name="partner" list="mates" autocomplete="off" value="${esc(l.partner)}" placeholder="Leave empty if the driver was alone"><datalist id="mates"></datalist><span class="hint">The load and its pay still count for the driver above.</span></label>
   <div class="g3"><label>Miles<input name="miles" inputmode="decimal" value="${l.miles??""}"></label><label>Rate, $<input name="rate" inputmode="decimal" value="${l.rate??""}"></label><label>Per mile, $<input name="rpm" inputmode="decimal" value="${l.miles>0?(l.rate/l.miles).toFixed(2):""}"></label></div><p class="hint" style="margin-top:-8px">Enter miles and one of the two prices. The other is calculated.</p>
   <div class="g2"><label>From<input name="origin" value="${esc(l.origin)}" placeholder="City, ST"></label><label>To<input name="destination" value="${esc(l.destination)}" placeholder="City, ST"></label></div>
-  <div class="g2"><label>Pickup date<input type="date" name="pickup" value="${l.pickup_date||""}"></label><label>Delivery date<input type="date" name="delivery" value="${l.delivery_date}"></label></div><p class="hint" style="margin-top:-8px">The delivery date decides which week the load counts in.</p>
+  <div class="g2"><label>Pickup date<input type="date" name="pickup" value="${l.pickup_date||""}"></label><label>Delivery date<input type="date" name="delivery" value="${l.delivery_date}"></label></div><p class="hint" style="margin-top:-8px">The pickup date decides which week the load counts in.</p>
   <div class="g2"><label>Load number<input name="no" value="${esc(l.load_no)}"></label><label>Pickup time<input name="ptime" value="${esc(l.pickup_time)}" placeholder="22:00 CST"></label></div><div><label>Status<select name="status">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===l.status?"selected":""}>${v}</option>`).join("")}</select></label></div>
   ${files("photos","Load photo","image/*")}${files("bols","BOL (optional)","image/*,application/pdf")}<label>Notes<textarea name="notes" rows="2">${esc(l.notes)}</textarea></label>`,
   async e=>{
@@ -343,7 +345,7 @@ function loadForm(l,driver){
     try{for(const k of["photos","bols"])for(const file of e[k].files){const[b,x]=await shrink(file),p=S.cid+"/"+row.id+"/"+uid()+"."+x;await api.upload(p,b);added.push(p);row[k].push({path:p})}
       await api.save("loads",row)}catch(x){api.drop(added).catch(()=>{});throw x}
     const have=new Set([...row.photos,...row.bols].map(x=>x.path));api.drop([...l.photos,...l.bols].map(x=>x.path).filter(p=>!have.has(p))).catch(()=>{});
-    if(weekOf(delivery)!==S.week){S.week=weekOf(delivery)}toast("Load saved")
+    if(weekOf(wd(row))!==S.week){S.week=weekOf(wd(row))}toast("Load saved")
   },n?{}:{extra:[{label:"Delete",confirm:"Tap again to delete",red:1,fn:async()=>{await api.remove("loads",l.id);api.drop([...l.photos,...l.bols].map(x=>x.path)).catch(()=>{})}}]});
   const E=f.elements;let last="rate";
   const who=v=>{const d=drv(E.driver.value),t=d&&d.type==="team"&&d.name2;$("#who",f).style.display=t?"grid":"none";$("#mate",f).style.display=t?"none":"grid";$("#mates",f).innerHTML=S.drivers.filter(x=>x!==d).flatMap(x=>[x.name,x.type==="team"&&x.name2]).filter(Boolean).map(n=>`<option value="${esc(n)}">`).join("");E.crew.innerHTML=t?[["","Both drivers"],["first",d.name],["second",d.name2]].map(o=>`<option value="${o[0]}" ${o[0]===v?"selected":""}>${esc(o[1])}</option>`).join(""):`<option value=""></option>`};who(l.crew||"");E.driver.onchange=()=>who("");
