@@ -205,15 +205,15 @@ const basis=c=>c.kind==="percent"?+c.amount+"% of gross":c.kind==="per_mile"?"$"
 function calc(d,w){
   const end=add(w,6),loads=S.loads.filter(l=>l.driver_id===d.id&&l.delivery_date>=w&&l.delivery_date<=end),paid=loads.filter(l=>l.status!=="cancelled");
   const gross=paid.reduce((a,l)=>a+cents(l.rate),0),miles=paid.reduce((a,l)=>a+(+l.miles||0),0);
-  const charges=d.active||loads.length?S.charges.filter(c=>applies(c,d,w)).map(c=>({id:c.id,name:c.name,basis:basis(c),amount:c.kind==="percent"?Math.round(gross*c.amount/100+1e-7):c.kind==="per_mile"?Math.round(miles*c.amount*100+1e-7):cents(c.amount)})):[];
+  const charges=d.active||loads.length?S.charges.filter(c=>applies(c,d,w)).map(c=>({id:c.id,name:c.name,basis:basis(c),kind:c.kind,rate:+c.amount,amount:c.kind==="percent"?Math.round(gross*c.amount/100+1e-7):c.kind==="per_mile"?Math.round(miles*c.amount*100+1e-7):cents(c.amount)})):[];
   const total=charges.reduce((a,c)=>a+c.amount,0);
   return{driver:d,loads,paid,gross,miles,charges,total,net:gross-total}
 }
 const sum=(a,k)=>a.reduce((x,y)=>x+y[k],0);
 function weekRows(w){return S.drivers.map(d=>calc(d,w)).filter(r=>r.driver.active||r.loads.length)}
 function payload(rows){return{company:co().name,from:S.week,to:add(S.week,6),statements:rows.map(r=>({driver:dname(r.driver),type:r.driver.type,truck:r.driver.truck||"",
-  loads:r.paid.map(l=>({no:(l.load_no||"")+(l.status==="tonu"?" TONU":""),origin:l.origin||"",destination:l.destination||"",date:l.delivery_date,miles:+l.miles||0,rate:cents(l.rate)})),
-  gross:r.gross,miles:r.miles,charges:r.charges.map(({name,basis,amount})=>({name,basis,amount})),total:r.total,net:r.net}))}}
+  loads:[...r.paid].sort((a,b)=>((a.pickup_date||a.delivery_date)+(a.pickup_time||"")).localeCompare((b.pickup_date||b.delivery_date)+(b.pickup_time||""))).map(l=>({pickup:l.pickup_date||"",time:l.pickup_time||"",no:(l.load_no||"")+(l.status==="tonu"?" TONU":""),origin:l.origin||"",destination:l.destination||"",date:l.delivery_date,miles:+l.miles||0,rate:cents(l.rate)})),
+  gross:r.gross,miles:r.miles,charges:r.charges.map(({name,basis,kind,rate,amount})=>({name,basis,kind,rate,amount})),total:r.total,net:r.net}))}}
 
 /* ---------- loading ---------- */
 async function refresh(){
@@ -276,10 +276,10 @@ function render(){
   }
   hydrate(m);
 }
-const PRESETS=[{name:"Dispatch fee",kind:"percent"},{name:"ELD",kind:"fixed"},{name:"Insurance",kind:"fixed"},{name:"Late fee",kind:"fixed",once:1},{name:"Drug test",kind:"fixed",once:1},{name:"Fuel",kind:"fixed",once:1},{name:"Tolls",kind:"fixed",once:1},{name:"Cash advance",kind:"fixed",once:1}];
+const PRESETS=[{name:"Dispatch fee",kind:"percent"},{name:"Administration fee",kind:"fixed"},{name:"ELD",kind:"fixed"},{name:"IFTA",kind:"fixed"},{name:"Insurance",kind:"fixed"},{name:"Late fee",kind:"fixed",once:1},{name:"Drug test",kind:"fixed",once:1},{name:"Fuel",kind:"fixed",once:1},{name:"Tolls",kind:"fixed",once:1},{name:"Cash advance",kind:"fixed",once:1}];
 // built-in names plus every name already used in this company; amounts are always typed by the user
 const chargeNames=()=>{const out=[...PRESETS],seen=new Set(out.map(p=>p.name.toLowerCase()));[...S.charges].reverse().forEach(c=>{const k=c.name.toLowerCase();if(!seen.has(k)){seen.add(k);out.push({name:c.name,kind:c.kind,once:c.end_week===c.start_week?1:0})}});return out};
-const exportBar=()=>`<div class="row" style="margin-bottom:14px"><button class="btn" data-act="pdf">PDF</button><button class="btn" data-act="xlsx">Excel</button><button class="btn" data-act="link">Share link</button></div>`;
+const exportBar=()=>`<div class="row" style="margin-bottom:14px"><button class="btn" data-act="pdf">PDF 1</button><button class="btn" data-act="pdf2">PDF 2</button><button class="btn" data-act="xlsx">Excel</button><button class="btn" data-act="link">Share link</button></div>`;
 function stmtHtml(s){return`<h2>${esc(s.driver)}</h2><p class="mute">${s.type==="team"?"Team":"Solo"}${s.truck?" · Tractor "+esc(s.truck):""}</p>
   <div class="scroll"><table class="num"><thead><tr><th>Date</th><th>Load</th><th class="r">Miles</th><th class="r">Rate</th><th class="r">Per mile</th></tr></thead><tbody>${s.loads.map(l=>`<tr><td style="white-space:nowrap">${fmt(l.date)}</td><td>${esc(l.origin||"–")} to ${esc(l.destination||"–")}${l.no?`<br><span class="mute">${esc(l.no)}</span>`:""}</td><td class="r">${mi(l.miles)}</td><td class="r">${usd(l.rate)}</td><td class="r">${rpm(l.rate,l.miles)}</td></tr>`).join("")||`<tr><td colspan="5" class="mute">No loads this week</td></tr>`}
   <tr><th colspan="2">Gross</th><th class="r">${mi(s.miles)}</th><th class="r">${usd(s.gross)}</th><th class="r">${rpm(s.gross,s.miles)}</th></tr></tbody></table></div>
@@ -326,12 +326,12 @@ function loadForm(l,driver){
   <div class="g3"><label>Miles<input name="miles" inputmode="decimal" value="${l.miles??""}"></label><label>Rate, $<input name="rate" inputmode="decimal" value="${l.rate??""}"></label><label>Per mile, $<input name="rpm" inputmode="decimal" value="${l.miles>0?(l.rate/l.miles).toFixed(2):""}"></label></div><p class="hint" style="margin-top:-8px">Enter miles and one of the two prices. The other is calculated.</p>
   <div class="g2"><label>From<input name="origin" value="${esc(l.origin)}" placeholder="City, ST"></label><label>To<input name="destination" value="${esc(l.destination)}" placeholder="City, ST"></label></div>
   <div class="g2"><label>Pickup date<input type="date" name="pickup" value="${l.pickup_date||""}"></label><label>Delivery date<input type="date" name="delivery" value="${l.delivery_date}"></label></div><p class="hint" style="margin-top:-8px">The delivery date decides which week the load counts in.</p>
-  <div class="g2"><label>Load number<input name="no" value="${esc(l.load_no)}"></label><label>Status<select name="status">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===l.status?"selected":""}>${v}</option>`).join("")}</select></label></div>
+  <div class="g2"><label>Load number<input name="no" value="${esc(l.load_no)}"></label><label>Pickup time<input name="ptime" value="${esc(l.pickup_time)}" placeholder="22:00 CST"></label></div><div><label>Status<select name="status">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===l.status?"selected":""}>${v}</option>`).join("")}</select></label></div>
   ${files("photos","Load photo","image/*")}${files("bols","BOL (optional)","image/*,application/pdf")}<label>Notes<textarea name="notes" rows="2">${esc(l.notes)}</textarea></label>`,
   async e=>{
     const driver_id=must(e.driver.value,"Choose a driver."),miles=must(num(e.miles.value),"Enter the miles as a number."),rate=must(num(e.rate.value),"Enter the rate as a number."),delivery=must(e.delivery.value,"Choose the delivery date.");
     if(e.pickup.value&&e.pickup.value>delivery)throw new Error("Delivery date is before the pickup date.");
-    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
+    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,pickup_time:e.ptime.value.trim()||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
     try{for(const k of["photos","bols"])for(const file of e[k].files){const[b,x]=await shrink(file),p=S.cid+"/"+row.id+"/"+uid()+"."+x;await api.upload(p,b);added.push(p);row[k].push({path:p})}
       await api.save("loads",row)}catch(x){api.drop(added).catch(()=>{});throw x}
     const have=new Set([...row.photos,...row.bols].map(x=>x.path));api.drop([...l.photos,...l.bols].map(x=>x.path).filter(p=>!have.has(p))).catch(()=>{});
@@ -387,16 +387,53 @@ async function makePdf(p){
     need(44);d.setFillColor(220,235,250);d.roundedRect(L,y,R-L,38,6,6,"F");y+=25;T("Net pay",L+12,{b:1,z:12});T(usd(s.net),R-12,{b:1,z:16,a:"right"})});
   return d.output("blob")
 }
+// PDF 2 and Excel: layout follows the customer's own Excel template
+const HEAD=["Item","Load ID","Pick up date/time","From","To","Total mile","Per mile","Total rate","Driver name"];
+const city=v=>(v||"-").replace(/^[A-Z]{2,4}\d{1,2}\s+/,"");
+const pickupText=l=>toD(l.pickup||l.date).toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"})+(l.time?", "+l.time:"");
+const chargeLabel=c=>c.kind==="percent"?c.name+" "+c.rate+"%":c.kind==="per_mile"?c.name+" ($"+c.rate+" per mile)":c.name;
+async function makePdf2(p){
+  await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  const d=new jspdf.jsPDF({unit:"pt",format:"letter",orientation:"landscape"}),t=s=>String(s).replace(/[ʻʼ‘’]/g,"'").replace(/[–—]/g,"-").replace(/[^\x20-\xff]/g,"?");
+  const W=[30,86,122,112,112,50,48,66,94],X=[36];W.forEach((w,i)=>X.push(X[i]+w));let y=0;
+  const cell=(i,n,h,s,o={})=>{const x=X[i],w=X[i+n]-x,z=o.z||9;d.setDrawColor(60,60,60);if(o.fill){d.setFillColor(...o.fill);d.rect(x,y,w,h,"FD")}else d.rect(x,y,w,h,"S");
+    d.setFont("helvetica",o.b?"bold":"normal");d.setFontSize(z);d.setTextColor(...(o.c||[0,0,0]));const L=d.splitTextToSize(t(s),w-8);L.forEach((q,k)=>d.text(q,x+w/2,y+h/2+z*.35+(k-(L.length-1)/2)*(z+2),{align:"center"}))};
+  const lines=(i,s)=>{d.setFont("helvetica","normal");d.setFontSize(9);return d.splitTextToSize(t(s),W[i]-8).length};
+  const head=()=>{HEAD.forEach((h,i)=>cell(i,1,20,h,{b:1,z:8.5,fill:[54,125,162],c:[255,255,255]}));y+=20};
+  p.statements.forEach((s,i)=>{if(i)d.addPage();
+    d.setDrawColor(75,172,198);d.setLineWidth(2);d.line(36,34,756,34);d.setLineWidth(.6);d.setTextColor(0,0,0);
+    d.setFont("helvetica","normal");d.setFontSize(27);let N=d.splitTextToSize(t(p.company),400);N.forEach((q,k)=>d.text(q,36,74+k*30,{align:"left"}));
+    d.setFont("helvetica","bold");d.setFontSize(14);d.text(t(fmt(p.from)+" - "+fmt(add(p.from,6))),756,74,{align:"right"});
+    y=74+N.length*30-4;head();
+    s.loads.forEach((l,k)=>{const v=[k+1,l.no,pickupText(l),city(l.origin),city(l.destination),mi(l.miles),l.miles>0?rpm(l.rate,l.miles):"-",usd(l.rate),s.driver],h=Math.max(20,...v.map((q,j)=>lines(j,q)*11+9));if(y+h>560){d.addPage();y=40;head()}v.forEach((q,j)=>cell(j,1,h,q));y+=h});
+    if(!s.loads.length){cell(0,9,20,"No loads this week");y+=20}
+    const row=(a,b,o={})=>{if(y+19>570){d.addPage();y=40}cell(4,3,19,a,{b:o.b});cell(7,1,19,b,{b:1,fill:o.y?[255,255,0]:null});y+=19};
+    row("Total Gross:",usd(s.gross),{b:1,y:1});s.charges.forEach(c=>row(chargeLabel(c),c.amount?"-"+usd(c.amount):usd(0)));row("Total Payment:",usd(s.net),{b:1,y:1});
+    y+=34;if(y>585){d.addPage();y=50}d.setFont("helvetica","normal");d.setFontSize(10);d.setTextColor(0,0,0);d.text("Thank you for your business. It's a pleasure to work with you.",36,y,{align:"left"})});
+  return d.output("blob")
+}
 async function makeXlsx(p){
-  await loadJs("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
-  const wb=XLSX.utils.book_new(),$c=c=>({t:"n",v:c/100,z:'"$"#,##0.00'}),F=(f,v,z='"$"#,##0.00')=>({t:"n",f,v,z}),sh=(n,r,w)=>{const s=XLSX.utils.aoa_to_sheet(r);s["!cols"]=w.map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,s,n)};
-  const st=p.statements,n=st.length;
-  const rows=st.map((s,i)=>{const r=i+5;return[s.driver,s.type==="team"?"Team":"Solo",s.truck,s.loads.length,s.miles,$c(s.gross),F(`IF(E${r}>0,F${r}/E${r},0)`,s.miles?s.gross/100/s.miles:0),$c(s.total),F(`F${r}-H${r}`,s.net/100)]});
-  const S_=(c,v,z)=>F(`SUM(${c}5:${c}${n+4})`,v,z);
-  sh("Summary",[[p.company],["Week",range(p.from)],[],["Driver","Type","Truck","Loads","Miles","Gross","Per mile","Charges","Net"],...rows,["Total","","",S_("D",st.reduce((a,s)=>a+s.loads.length,0),"0"),S_("E",sum(st,"miles"),"#,##0.0"),S_("F",sum(st,"gross")/100),F(`IF(E${n+5}>0,F${n+5}/E${n+5},0)`,sum(st,"miles")?sum(st,"gross")/100/sum(st,"miles"):0),S_("H",sum(st,"total")/100),S_("I",sum(st,"net")/100)]],[32,8,9,8,10,13,10,13,13]);
-  let r=1;sh("Loads",[["Driver","Delivery date","Load number","From","To","Miles","Rate","Per mile"],...st.flatMap(s=>s.loads.map(l=>{r++;return[s.driver,l.date,l.no,l.origin,l.destination,l.miles,$c(l.rate),F(`IF(F${r}>0,G${r}/F${r},0)`,l.miles?l.rate/100/l.miles:0)]}))],[32,13,16,22,22,9,12,10]);
-  sh("Charges",[["Driver","Charge","How it is counted","Amount"],...st.flatMap(s=>s.charges.map(c=>[s.driver,c.name,c.basis,$c(c.amount)]))],[32,24,20,12]);
-  return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})
+  await loadJs("https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js");
+  const wb=new ExcelJS.Workbook(),used=new Set(),M='$#,##0.00;-$#,##0.00',thin={style:"thin",color:{argb:"FF404040"}},box={top:thin,left:thin,bottom:thin,right:thin},fill=c=>({type:"pattern",pattern:"solid",fgColor:{argb:c}}),mid={horizontal:"center",vertical:"middle",wrapText:true};
+  p.statements.forEach(s=>{
+    let n=s.driver.replace(/[\\/?*\[\]:']/g," ").slice(0,28).trim()||"Statement",k=2,base=n;while(used.has(n.toLowerCase()))n=base.slice(0,25)+" "+k++;used.add(n.toLowerCase());
+    const w=wb.addWorksheet(n,{views:[{showGridLines:false}],pageSetup:{orientation:"landscape",paperSize:1,fitToPage:true,fitToWidth:1,fitToHeight:0}});
+    [6,18,25,23,23,11,10,14,24].forEach((x,i)=>w.getColumn(i+1).width=x);
+    const put=(a,v,o={})=>{const c=w.getCell(a);c.value=v;c.font={name:"Calibri",size:o.z||10,bold:!!o.b,color:{argb:o.c||"FF000000"}};c.alignment=o.al||mid;if(!o.plain)c.border=box;if(o.f)c.fill=fill(o.f);if(o.m)c.numFmt=o.m};
+    for(let i=1;i<10;i++){const c=w.getCell(1,i);c.border={bottom:{style:"medium",color:{argb:"FF4BACC6"}}}}
+    w.mergeCells("A3:E3");put("A3",p.company,{z:28,plain:1,al:{horizontal:"left",vertical:"middle"}});w.getRow(3).height=44;
+    w.mergeCells("F3:I3");put("F3",fmt(p.from)+" - "+fmt(add(p.from,6)),{z:14,b:1,plain:1,al:{horizontal:"right",vertical:"middle"}});
+    HEAD.forEach((h,i)=>put("ABCDEFGHI"[i]+5,h,{b:1,z:11,f:"FF367DA2",c:"FFFFFFFF"}));w.getRow(5).height=20;
+    let r=6;s.loads.forEach((l,i)=>{put("A"+r,i+1);put("B"+r,l.no);put("C"+r,pickupText(l));put("D"+r,city(l.origin));put("E"+r,city(l.destination));put("F"+r,l.miles,{m:"#,##0"});
+      put("G"+r,{formula:`IF(F${r}>0,H${r}/F${r},"")`,result:l.miles>0?l.rate/100/l.miles:""},{m:M});put("H"+r,l.rate/100,{m:M});put("I"+r,s.driver);w.getRow(r).height=s.driver.length>24?28:18;r++});
+    if(!s.loads.length){w.mergeCells(`A${r}:G${r}`);put("A"+r,"No loads this week");put("H"+r,0,{m:M});put("I"+r,s.driver);r++}
+    const last=r-1,g=r,row=(a,v,o={})=>{w.mergeCells(`E${r}:G${r}`);put("E"+r,a,{b:o.b});put("H"+r,v,{b:1,m:M,f:o.y?"FFFFFF00":0});w.getRow(r).height=17;r++};
+    row("Total Gross:",{formula:`SUM(H6:H${last})`,result:s.gross/100},{b:1,y:1});
+    s.charges.forEach(c=>row(chargeLabel(c),c.kind==="percent"?{formula:`-ROUND(H${g}*${c.rate}/100,2)`,result:-c.amount/100}:c.kind==="per_mile"?{formula:`-ROUND(SUM(F6:F${last})*${c.rate},2)`,result:-c.amount/100}:-c.amount/100));
+    row("Total Payment:",{formula:`SUM(H${g}:H${r-1})`,result:s.net/100},{b:1,y:1});
+    put("A"+(r+1),"Thank you for your business. It's a pleasure to work with you.",{plain:1,al:{horizontal:"left",vertical:"middle"}});
+  });
+  return new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})
 }
 function ready(title,note,url,name){
   dlg.innerHTML=`<div class="dlg"><div class="row sp"><h2>${title}</h2><button class="btn" data-act="close">Close</button></div><p class="mute">${note}</p>${/^blob:/.test(url)?`<a class="btn pri" href="${esc(url)}" download="${esc(name)}">Download</a>`:`<input readonly aria-label="Link" value="${esc(url)}"><div class="row"><button class="btn pri" style="flex:1" id="go">Open</button><button class="btn" id="cp">Copy link</button><button class="btn" id="tgs">Send in Telegram</button></div>`}</div>`;
@@ -409,7 +446,7 @@ async function exportAs(k,btn){
   if(!rows.length)return toast("Nothing to export this week.");
   const p=payload(rows),t=btn.textContent;btn.disabled=true;btn.textContent="Working…";
   try{if(k==="link"){const u=await api.share(p);if(!u)return toast("Share links work after the database is connected.");ready("Link is ready","Anyone with this link can see this statement for 30 days. It does not include photos or BOLs.",u)}
-    else{const n=fname(p,k),b=await(k==="pdf"?makePdf(p):makeXlsx(p));ready((k==="pdf"?"PDF":"Excel file")+" is ready",DEMO?n:n+". The link works for 24 hours.",await api.exportFile(b,n),n)}}
+    else{const n=fname(p,k==="xlsx"?"xlsx":"pdf").replace(/(\.pdf)$/,k==="pdf2"?"-2$1":"$1"),b=await(k==="pdf"?makePdf(p):k==="pdf2"?makePdf2(p):makeXlsx(p));ready((k==="pdf"?"PDF 1":k==="pdf2"?"PDF 2":"Excel file")+" is ready",DEMO?n:n+". The link works for 24 hours.",await api.exportFile(b,n),n)}}
   catch(e){toast(say(e))}finally{btn.disabled=false;btn.textContent=t}
 }
 
@@ -420,7 +457,7 @@ document.addEventListener("click",e=>{
   week(){S.week=add(S.week,+v);refresh()},goWeek(){S.week=v;refresh()},thisWeek(){S.week=weekOf(today());refresh()},retry:refresh,stmt(){S.sd=v;S.tab="statement";render();scrollTo(0,0)},preset(){chargeForm(null,S.sd,chargeNames()[v])},
   settings,close(){dlg.close()},closeView(){$("#view").close()},
   addLoad(){S.drivers.some(d=>d.active)?loadForm(null,b.dataset.driver):(toast("Add a driver first."),driverForm())},editLoad(){loadForm(S.loads.find(l=>l.id===v))},addDriver(){driverForm()},editDriver(){driverForm(drv(v))},addCharge(){chargeForm(null,b.dataset.driver)},editCharge(){chargeForm(S.charges.find(c=>c.id===v))},
-  pdf(){exportAs("pdf",b)},xlsx(){exportAs("xlsx",b)},link(){exportAs("link",b)},
+  pdf(){exportAs("pdf",b)},pdf2(){exportAs("pdf2",b)},xlsx(){exportAs("xlsx",b)},link(){exportAs("link",b)},
   open(){const s=signed[b.dataset.path];if(!s)return toast("Still loading. Try again in a moment.");if(b.dataset.pdf)openUrl(s.u);else{$("#view img").src=s.u;$("#view").showModal()}}
   }[b.dataset.act]||(()=>{}))()
 });
