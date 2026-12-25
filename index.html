@@ -84,6 +84,7 @@ button.card:hover{border-color:#9dbfe2}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chips button{min-height:44px;padding:0 14px;border:1px solid #9dbfe2;border-radius:99px;background:var(--sky2);color:var(--blue-d);font-weight:600;font-size:15px}
 .person{display:grid;justify-items:start;border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.person a{color:var(--blue-d);padding:5px 0;overflow-wrap:anywhere}
+.jump{width:100%;margin:0 0 14px;padding:10px 14px;background:#fff4d6;border-color:#ecd69a;font-weight:400}.jump b{display:block;color:var(--blue-d)}
 .empty{text-align:center;padding:36px 20px;background:var(--white);border:1px dashed #b7c6d6;border-radius:14px}
 .empty p{margin:4px 0 14px;color:var(--mute)}
 h2{font-size:19px;letter-spacing:-.01em}
@@ -243,7 +244,13 @@ function bar(){
   $("#cos").innerHTML=S.companies.map(c=>`<button data-act="co" data-v="${esc(c.id)}" aria-pressed="${c.id===S.cid}">${esc(c.name)}</button>`).join("");
   $$(".nav button").forEach(b=>b.dataset.v===S.tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
 }
-const weekNav=()=>`<div class="week"><button class="btn" data-act="week" data-v="-7" aria-label="Previous week">‹</button><div>${range(S.week)}<small>${S.week===weekOf(today())?"This week":`<button class="link" style="min-height:28px" data-act="thisWeek">Go to this week</button>`}</small></div><button class="btn" data-act="week" data-v="7" aria-label="Next week">›</button></div>`;
+// when the open week is empty, offer the latest earlier week that has loads
+function lastWeek(id){
+  const end=add(S.week,6),L=S.loads.filter(l=>!id||l.driver_id===id);if(!L.length||L.some(l=>l.delivery_date>=S.week&&l.delivery_date<=end))return"";
+  const w=weekOf(L.reduce((a,l)=>l.delivery_date>a?l.delivery_date:a,"")),n=L.filter(l=>weekOf(l.delivery_date)===w).length;
+  return`<button class="btn jump" data-act="goWeek" data-v="${w}"><span>No loads in this week.<b>Open ${range(w)} (${n} loads)</b></span></button>`}
+const weekNav=id=>weekBar()+lastWeek(id);
+const weekBar=()=>`<div class="week"><button class="btn" data-act="week" data-v="-7" aria-label="Previous week">‹</button><div>${range(S.week)}<small>${S.week===weekOf(today())?"This week":`<button class="link" style="min-height:28px" data-act="thisWeek">Go to this week</button>`}</small></div><button class="btn" data-act="week" data-v="7" aria-label="Next week">›</button></div>`;
 const thumbs=l=>{const t=[...l.photos.map(f=>[f,"Load"]),...l.bols.map(f=>[f,"BOL"])];return t.length?`<div class="thumbs">${t.map(([f,k])=>`<button class="th" data-act="open" data-path="${esc(f.path)}" data-pdf="${/\.pdf$/.test(f.path)?1:""}" aria-label="Open ${k} file">${/\.pdf$/.test(f.path)?"PDF":`<img alt="" data-path="${esc(f.path)}">`}<small>${k}</small></button>`).join("")}</div>`:""};
 function loadCard(l){const c=cents(l.rate);return`<li class="card"><div class="row sp"><span class="mute">${esc(crewName(l))}${l.load_no?" · "+esc(l.load_no):""}</span><span class="tag ${l.status}">${STATUS[l.status]}</span></div>
   <div class="lane"><span>${esc(l.origin||"Origin")}</span><em class="num">${mi(l.miles)} mi</em><span>${esc(l.destination||"Destination")}</span></div>
@@ -251,14 +258,14 @@ function loadCard(l){const c=cents(l.rate);return`<li class="card"><div class="r
 function render(){
   const m=$("main");if(!m)return;bar();
   if(S.tab==="loads"){
-    const e=add(S.week,6);let L=S.loads.filter(l=>l.delivery_date>=S.week&&l.delivery_date<=e);if(S.filter&&!drv(S.filter))S.filter="";if(S.filter)L=L.filter(l=>l.driver_id===S.filter);
-    m.innerHTML=weekNav()+`<div class="row sp" style="margin-bottom:14px;flex-wrap:nowrap"><select id="filter" aria-label="Filter by driver"><option value="">All drivers</option>${S.drivers.map(d=>`<option value="${esc(d.id)}" ${d.id===S.filter?"selected":""}>${esc(dname(d))}</option>`).join("")}</select><button class="btn pri" style="flex:none" data-act="addLoad">Add load</button></div>`+
+    const e=add(S.week,6);if(S.filter&&!drv(S.filter))S.filter="";let L=S.loads.filter(l=>l.delivery_date>=S.week&&l.delivery_date<=e);if(S.filter&&!drv(S.filter))S.filter="";if(S.filter)L=L.filter(l=>l.driver_id===S.filter);
+    m.innerHTML=weekNav(S.filter)+`<div class="row sp" style="margin-bottom:14px;flex-wrap:nowrap"><select id="filter" aria-label="Filter by driver"><option value="">All drivers</option>${S.drivers.map(d=>`<option value="${esc(d.id)}" ${d.id===S.filter?"selected":""}>${esc(dname(d))}</option>`).join("")}</select><button class="btn pri" style="flex:none" data-act="addLoad">Add load</button></div>`+
     (L.length?`<ul class="list">${L.map(loadCard).join("")}</ul>`:S.drivers.length?`<div class="empty"><h2>No loads this week</h2><p>Add a load to start the weekly gross.</p></div>`:`<div class="empty"><h2>Add a driver first</h2><p>Every load belongs to a driver.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`);
   }else if(S.tab==="statement"){
-    const R=weekRows(S.week);if(!R.some(x=>x.driver.id===S.sd))S.sd=((R.find(x=>x.loads.length)||R[0]||{}).driver||{}).id||null;
+    const R=weekRows(S.week);if(!R.some(x=>x.driver.id===S.sd)){const q=S.loads[S.loads.length-1];S.sd=((R.find(x=>x.loads.length)||q&&R.find(x=>x.driver.id===q.driver_id)||R[0]||{}).driver||{}).id||null}
     if(!S.sd){m.innerHTML=weekNav()+`<div class="empty"><h2>Add a driver first</h2><p>A statement is made for each driver, every week.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`;return}
     const x=calc(drv(S.sd),S.week),have=new Set(x.charges.map(c=>c.name.toLowerCase())),P=chargeNames().map((p,i)=>[p,i]).filter(([p])=>!have.has(p.name.toLowerCase()));
-    m.innerHTML=weekNav()+`<label style="margin-bottom:14px">Driver<select id="sd">${R.map(q=>`<option value="${esc(q.driver.id)}" ${q.driver.id===S.sd?"selected":""}>${esc(dname(q.driver))}</option>`).join("")}</select></label>
+    m.innerHTML=weekNav(S.sd)+`<label style="margin-bottom:14px">Driver<select id="sd">${R.map(q=>`<option value="${esc(q.driver.id)}" ${q.driver.id===S.sd?"selected":""}>${esc(dname(q.driver))}</option>`).join("")}</select></label>
     <section class="panel"><h2>${esc(dname(x.driver))}</h2><p class="mute">${x.driver.type==="team"?"Team":"Solo"}${x.driver.truck?" · Tractor "+esc(x.driver.truck):""} · ${x.paid.length} loads · ${mi(x.miles)} mi</p>
     <ul class="lines num"><li><div><span><b>Weekly gross</b></span><b>${usd(x.gross)}</b></div></li>${x.charges.map(c=>`<li><button data-act="editCharge" data-v="${esc(c.id)}"><span>${esc(c.name)}<small>${esc(c.basis)} · Edit</small></span><b class="neg">-${usd(c.amount)}</b></button></li>`).join("")}<li><div><span><b>Total charges</b></span><b class="neg">${x.total?"-":""}${usd(x.total)}</b></div></li></ul>
     <div class="net num"><span>Net pay</span><b class="${x.net<0?"neg":""}">${usd(x.net)}</b></div></section>
