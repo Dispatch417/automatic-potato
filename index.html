@@ -67,7 +67,7 @@ button.card:hover{border-color:#9dbfe2}
 .lane em:before,.lane em:after{content:"";position:absolute;bottom:-5px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
 .lane em:before{left:0;background:#fff;border:2px solid var(--blue)}.lane em:after{right:0}
 .tag{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--gray);white-space:nowrap}
-.tag.delivered{background:#def2e7;color:var(--green)}.tag.in_transit{background:var(--sky);color:var(--blue-d)}.tag.tonu{background:#fff0cc;color:#7a4d00}.tag.cancelled{background:#fbe5e3;color:var(--red)}
+.tag.delivered{background:#def2e7;color:var(--green)}.tag.in_transit{background:var(--sky);color:var(--blue-d)}.tag.unpaid{background:#ffe3d1;color:#8a3b00}.tag.tonu{background:#fff0cc;color:#7a4d00}.tag.cancelled{background:#fbe5e3;color:var(--red)}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .th{width:64px;height:64px;border-radius:9px;border:1px solid var(--line);background:var(--sky2);overflow:hidden;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--blue-d);position:relative;padding:0}
 .th img{width:100%;height:100%;object-fit:cover}
@@ -149,9 +149,9 @@ const range=w=>fmt(w)+" – "+fmt(add(w,6),1);
 const dname=d=>d?(d.type==="team"&&d.name2?d.name+" & "+d.name2:d.name):"Unknown driver";
 // who drove a team load: both, or one of the two
 const crewName=l=>{const d=drv(l.driver_id);return d&&d.type==="team"?(l.crew==="first"?d.name:l.crew==="second"&&d.name2?d.name2:dname(d)):dname(d)+(d&&l.partner?" & "+l.partner:"")};
-// a load belongs to the week it was picked up in (same rule as loads.work_date in the database)
-const wd=l=>l.pickup_date||l.delivery_date;
-const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",tonu:"TONU (paid)",cancelled:"Cancelled (not paid)"};
+// a load belongs to its chosen statement week, or else the week it was picked up in (same rule as loads.work_date in the database)
+const wd=l=>l.pay_date||l.pickup_date||l.delivery_date;
+const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",unpaid:"Not paid yet",tonu:"TONU (paid)",cancelled:"Cancelled (not paid)"};
 const tg=()=>{const t=window.Telegram&&Telegram.WebApp;return t&&t.platform&&t.platform!=="unknown"?t:null};
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
 const say=e=>{const m=e&&e.message||String(e);return /loads_company_load_no_once/.test(m)?"This load number is already in the app. Nothing was added twice.":/fetch|network|load failed/i.test(m)?"No connection to the database. Check your internet and try again.":m};
@@ -208,7 +208,7 @@ const co=()=>S.companies.find(c=>c.id===S.cid), drv=id=>S.drivers.find(d=>d.id==
 const applies=(c,d,w)=>(!c.driver_id||c.driver_id===d.id)&&c.start_week<=w&&(!c.end_week||c.end_week>=w);
 const basis=c=>c.kind==="percent"?+c.amount+"% of gross":c.kind==="per_mile"?"$"+(+c.amount)+" per mile":"Fixed";
 function calc(d,w){
-  const end=add(w,6),loads=S.loads.filter(l=>l.driver_id===d.id&&wd(l)>=w&&wd(l)<=end),paid=loads.filter(l=>l.status!=="cancelled");
+  const end=add(w,6),loads=S.loads.filter(l=>l.driver_id===d.id&&wd(l)>=w&&wd(l)<=end),paid=loads.filter(l=>l.status!=="cancelled"&&l.status!=="unpaid");
   const gross=paid.reduce((a,l)=>a+cents(l.rate),0),miles=paid.reduce((a,l)=>a+(+l.miles||0),0);
   const charges=d.active||loads.length?S.charges.filter(c=>applies(c,d,w)).map(c=>({id:c.id,name:c.name,basis:basis(c),kind:c.kind,rate:+c.amount,amount:c.kind==="percent"?Math.round(gross*c.amount/100+1e-7):c.kind==="per_mile"?Math.round(miles*c.amount*100+1e-7):cents(c.amount)})):[];
   const total=charges.reduce((a,c)=>a+c.amount,0);
@@ -335,13 +335,13 @@ function loadForm(l,driver){
   const f=form(n?"Add load":"Edit load",`<label>Driver<select name="driver">${drvOpts(l.driver_id)}</select></label><label id="who">Who drove this load<select name="crew"></select></label><label id="mate">Team partner (optional)<input name="partner" list="mates" autocomplete="off" value="${esc(l.partner)}" placeholder="Leave empty if the driver was alone"><datalist id="mates"></datalist><span class="hint">The load and its pay still count for the driver above.</span></label>
   <div class="g3"><label>Miles<input name="miles" inputmode="decimal" value="${l.miles??""}"></label><label>Rate, $<input name="rate" inputmode="decimal" value="${l.rate??""}"></label><label>Per mile, $<input name="rpm" inputmode="decimal" value="${l.miles>0?(l.rate/l.miles).toFixed(2):""}"></label></div><p class="hint" style="margin-top:-8px">Enter miles and one of the two prices. The other is calculated.</p>
   <div class="g2"><label>From<input name="origin" value="${esc(l.origin)}" placeholder="City, ST"></label><label>To<input name="destination" value="${esc(l.destination)}" placeholder="City, ST"></label></div>
-  <div class="g2"><label>Pickup date<input type="date" name="pickup" value="${l.pickup_date||""}"></label><label>Delivery date<input type="date" name="delivery" value="${l.delivery_date}"></label></div><p class="hint" style="margin-top:-8px">The pickup date decides which week the load counts in.</p>
+  <div class="g2"><label>Pickup date<input type="date" name="pickup" value="${l.pickup_date||""}"></label><label>Delivery date<input type="date" name="delivery" value="${l.delivery_date}"></label></div><p class="hint" style="margin-top:-8px">The pickup date decides which week the load counts in.</p><label>Paid in another week (optional)<input type="date" name="pay" value="${l.pay_date||""}"><span class="hint">Pick any day of the week whose statement should have this load. Status “Not paid yet” keeps it out of the gross.</span></label>
   <div class="g2"><label>Load number<input name="no" value="${esc(l.load_no)}"></label><label>Pickup time<input name="ptime" value="${esc(l.pickup_time)}" placeholder="22:00 CST"></label></div><div><label>Status<select name="status">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===l.status?"selected":""}>${v}</option>`).join("")}</select></label></div>
   ${files("photos","Load photo","image/*")}${files("bols","BOL (optional)","image/*,application/pdf")}<label>Notes<textarea name="notes" rows="2">${esc(l.notes)}</textarea></label>`,
   async e=>{
     const driver_id=must(e.driver.value,"Choose a driver."),miles=must(num(e.miles.value),"Enter the miles as a number."),rate=must(num(e.rate.value),"Enter the rate as a number."),delivery=must(e.delivery.value,"Choose the delivery date.");
     if(e.pickup.value&&e.pickup.value>delivery)throw new Error("Delivery date is before the pickup date.");
-    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,crew:e.crew.value||null,partner:drv(driver_id).type==="team"?null:e.partner.value.trim()||null,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,pickup_time:e.ptime.value.trim()||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
+    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,crew:e.crew.value||null,partner:drv(driver_id).type==="team"?null:e.partner.value.trim()||null,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,pickup_time:e.ptime.value.trim()||null,pay_date:e.pay.value||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
     try{for(const k of["photos","bols"])for(const file of e[k].files){const[b,x]=await shrink(file),p=S.cid+"/"+row.id+"/"+uid()+"."+x;await api.upload(p,b);added.push(p);row[k].push({path:p})}
       await api.save("loads",row)}catch(x){api.drop(added).catch(()=>{});throw x}
     const have=new Set([...row.photos,...row.bols].map(x=>x.path));api.drop([...l.photos,...l.bols].map(x=>x.path).filter(p=>!have.has(p))).catch(()=>{});
