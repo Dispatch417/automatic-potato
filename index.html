@@ -284,7 +284,7 @@ function render(){
   }
   hydrate(m);
 }
-const PRESETS=[{name:"Dispatch fee",kind:"percent"},{name:"Administration fee",kind:"fixed"},{name:"ELD",kind:"fixed"},{name:"IFTA",kind:"fixed"},{name:"Insurance",kind:"fixed"},{name:"Late fee",kind:"fixed",once:1},{name:"Drug test",kind:"fixed",once:1},{name:"Fuel",kind:"fixed",once:1},{name:"Tolls",kind:"fixed",once:1},{name:"Cash advance",kind:"fixed",once:1}];
+const PRESETS=[{name:"Dispatch fee",kind:"percent"},{name:"Administration fee",kind:"fixed"},{name:"ELD",kind:"fixed"},{name:"IFTA",kind:"fixed"},{name:"Insurance",kind:"fixed"},{name:"Late fee",kind:"fixed",once:1},{name:"Logbook / IFTA",kind:"fixed",once:1},{name:"Safety",kind:"fixed",once:1},{name:"Drug test",kind:"fixed",once:1},{name:"MVR",kind:"fixed",once:1},{name:"Fuel",kind:"fixed",once:1},{name:"Tolls",kind:"fixed",once:1},{name:"Cash advance",kind:"fixed",once:1}];
 // built-in names plus every name already used in this company; amounts are always typed by the user
 const chargeNames=()=>{const out=[...PRESETS],seen=new Set(out.map(p=>p.name.toLowerCase()));[...S.charges].reverse().forEach(c=>{const k=c.name.toLowerCase();if(!seen.has(k)){seen.add(k);out.push({name:c.name,kind:c.kind,once:c.end_week===c.start_week?1:0})}});return out};
 const exportBar=()=>`<div class="row" style="margin-bottom:14px"><button class="btn" data-act="pdf">PDF 1</button><button class="btn" data-act="pdf2">PDF 2</button><button class="btn" data-act="xlsx">Excel</button><button class="btn" data-act="link">Share link</button></div>`;
