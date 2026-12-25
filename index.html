@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+/* ===== YOUR SETTINGS: fill in the two lines between the quotes ===== */
+window.CONFIG = {
+  SUPABASE_URL: "https://drgrqgaunpypfunraycd.supabase.co",   // Project URL, like https://abcd.supabase.co
+  SUPABASE_KEY: "sb_publishable_3NGP9epSNHi-Nz9A2hQwrw_Zs8OPjsl",   // Publishable (anon) key. NEVER the secret key.
+  WEEK_STARTS_ON: 0   // 0 = Sunday to Saturday, 1 = Monday to Sunday
+};
+/* =================================================================== */
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Dispatching Assistant</title>
+<script async src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--sky:#dcebfa;--sky2:#eef5fc;--gray:#eef1f4;--line:#d5dde6;--white:#fff;--ink:#14283d;--mute:#566a7f;--blue:#1c62b0;--blue-d:#134a88;--red:#b3312c;--green:#1d7048;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:linear-gradient(var(--sky),var(--gray) 420px) no-repeat var(--gray);min-height:100vh;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #77aee6;outline-offset:2px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.mute{color:var(--mute);font-size:14px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+header{background:var(--white);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:6px}
+.top h1{font-size:17px;font-weight:700;letter-spacing:-.01em;flex:1}
+.cos{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.cos button{flex:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:10px 12px;min-height:44px;color:var(--mute);font-weight:600;border-bottom:3px solid transparent}
+.cos button[aria-pressed=true]{color:var(--blue-d);border-color:var(--blue)}
+main{padding-top:16px;padding-bottom:110px}
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:var(--white);border-top:1px solid var(--line);padding:0 6px env(safe-area-inset-bottom)}
+.nav button{flex:1;min-height:58px;font-size:14px;font-weight:600;color:var(--mute)}
+.nav button[aria-current=page]{color:var(--blue-d);box-shadow:inset 0 3px var(--blue)}
+.demo{background:#fff4d6;border-bottom:1px solid #ecd69a;padding:8px 16px;font-size:14px;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--white);border:1px solid var(--line);font-weight:600;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.pri:hover{background:var(--blue-d)}
+.btn.red{color:var(--red)}
+.btn:disabled{opacity:.55;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.week{display:flex;align-items:center;gap:6px;margin-bottom:14px}
+.week .btn{width:44px;padding:0;font-size:20px}
+.week div{flex:1;text-align:center;font-weight:700}
+.week small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.panel{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.big{font-size:38px;line-height:1.1;font-weight:750;letter-spacing:-.03em}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.facts b{display:block;font-size:17px}
+.bars{display:flex;gap:6px;height:132px}
+.bars button{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
+.bars i{display:block;width:100%;max-width:56px;background:#b9d5f1;border-radius:5px 5px 0 0;min-height:2px}
+.bars [aria-pressed=true]{color:var(--ink);font-weight:700}
+.bars [aria-pressed=true] i{background:var(--blue)}
+.list{list-style:none;padding:0;display:grid;gap:10px}
+.card{display:block;width:100%;text-align:left;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px}
+button.card:hover{border-color:#9dbfe2}
+.lane{display:grid;grid-template-columns:minmax(0,auto) minmax(74px,1fr) minmax(0,auto);align-items:center;gap:10px;font-weight:700;margin:6px 0 10px}
+.lane span{overflow-wrap:anywhere}
+.lane em{font:600 12px/1 inherit;font-style:normal;font-size:12px;color:var(--mute);text-align:center;border-bottom:2px solid #9dc2e8;padding-bottom:5px;position:relative;white-space:nowrap}
+.lane em:before,.lane em:after{content:"";position:absolute;bottom:-5px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.lane em:before{left:0;background:#fff;border:2px solid var(--blue)}.lane em:after{right:0}
+.tag{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--gray);white-space:nowrap}
+.tag.delivered{background:#def2e7;color:var(--green)}.tag.in_transit{background:var(--sky);color:var(--blue-d)}.tag.cancelled{background:#fbe5e3;color:var(--red)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.th{width:64px;height:64px;border-radius:9px;border:1px solid var(--line);background:var(--sky2);overflow:hidden;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--blue-d);position:relative;padding:0}
+.th img{width:100%;height:100%;object-fit:cover}
+.th small{position:absolute;left:0;bottom:0;background:var(--blue-d);color:#fff;font-size:11px;padding:0 5px;border-radius:0 6px 0 0}
+.drow{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:8px;align-items:center}
+.drow>*{text-align:right;min-width:0;overflow-wrap:anywhere}.drow>:first-child{text-align:left}
+.drow small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.neg{color:var(--red)}
+.empty{text-align:center;padding:36px 20px;background:var(--white);border:1px dashed #b7c6d6;border-radius:14px}
+.empty p{margin:4px 0 14px;color:var(--mute)}
+h2{font-size:19px;letter-spacing:-.01em}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;color:var(--mute);font-weight:600;text-align:left}
+th,td{padding:9px 8px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.r{text-align:right;white-space:nowrap}
+.net{display:flex;justify-content:space-between;align-items:baseline;background:var(--sky);border-radius:10px;padding:12px 14px;margin-top:14px;font-weight:700}
+.net b{font-size:25px}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:94vh;border-radius:18px 18px 0 0;color:var(--ink);background:var(--white);overflow:auto}
+dialog::backdrop{background:rgba(20,40,61,.45)}
+dialog form,.dlg{padding:18px 18px calc(18px + env(safe-area-inset-bottom));display:grid;gap:14px}
+@media(min-width:640px){dialog{margin:auto;border-radius:18px}}
+label,.fld{display:grid;gap:5px;font-size:14px;font-weight:600;min-width:0}
+input,select,textarea{width:100%;min-width:0;min-height:46px;padding:9px 12px;border:1px solid #b9c6d3;border-radius:10px;background:#fff;font-size:16px;font-weight:400}
+input[type=file]{padding:9px;border-style:dashed;background:var(--sky2)}
+input[type=checkbox]{width:22px;min-height:22px;height:22px}
+label.chk{display:flex;align-items:center;gap:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.err{color:var(--red);font-size:15px;font-weight:600}
+.hint{font-size:13px;font-weight:400;color:var(--mute)}
+.login{max-width:400px;margin:9vh auto 0;padding:0 16px}
+.login form{display:grid;gap:14px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
+.login h1{font-size:28px;letter-spacing:-.03em;margin-bottom:4px}
+.link{color:var(--blue-d);text-decoration:underline;min-height:44px}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw}
+#view{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100%;max-height:none;border-radius:0;background:#0d1824}
+#view img{width:100%;height:100%;object-fit:contain}
+#view button{position:fixed;top:14px;right:14px}
+@media(max-width:480px){.wrap{padding:0 12px}.drow{grid-template-columns:repeat(3,1fr);row-gap:10px}.drow>*{text-align:left}.drow>:first-child{grid-column:1/-1}.drow.mute>:first-child{display:none}table{font-size:14px}th,td{padding-right:6px}}
+@media(min-width:900px){.nav{position:static;border:0;max-width:1040px;margin:0 auto;padding:0 16px;gap:4px}.nav button{flex:none;min-height:44px;padding:0 14px;border-radius:10px}.nav button[aria-current=page]{box-shadow:none;background:var(--sky)}main{padding-bottom:40px}header{padding-bottom:8px}#toast{bottom:24px}}
+</style>
+</head>
+<body>
+<div id="app"><p class="login mute">Loading…</p></div>
+<dialog id="dlg"></dialog>
+<dialog id="view"><img alt="Load document"><button class="btn" data-act="closeView">Close</button></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const C=window.CONFIG, DEMO=!C.SUPABASE_URL||!C.SUPABASE_KEY, WS=C.WEEK_STARTS_ON===1?1:0;
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+const cents=v=>Math.round((+v||0)*100+1e-7);
+const usd=c=>(c<0?"-":"")+"$"+(Math.abs(c)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const short=c=>{const v=c/100;return v>=1000?"$"+(v/1000).toFixed(1)+"k":"$"+Math.round(v)};
+const mi=v=>(+v||0).toLocaleString("en-US",{maximumFractionDigits:1});
+const rpm=(c,m)=>m>0?"$"+(c/100/m).toFixed(2):"–";
+function num(s,dec){s=String(s??"").replace(/[$\s%]/g,"");if(!s)return null;
+  if(!dec&&/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,"");else s=s.replace(",",".");
+  return /^(\d+\.?\d*|\.\d+)$/.test(s)?+s:NaN}
+const toD=i=>new Date(i+"T00:00:00Z"), iso=d=>d.toISOString().slice(0,10);
+const add=(i,n)=>{const d=toD(i);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const today=()=>{const d=new Date();return iso(new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())))};
+const weekOf=i=>add(i,-((toD(i).getUTCDay()-WS+7)%7));
+const fmt=(i,y)=>i?toD(i).toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric",...(y?{year:"numeric"}:{})}):"";
+const range=w=>fmt(w)+" – "+fmt(add(w,6),1);
+const dname=d=>d?(d.type==="team"&&d.name2?d.name+" & "+d.name2:d.name):"Unknown driver";
+const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",cancelled:"Cancelled"};
+const tg=()=>{const t=window.Telegram&&Telegram.WebApp;return t&&t.platform&&t.platform!=="unknown"?t:null};
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
+const say=e=>{const m=e&&e.message||String(e);return /fetch|network|load failed/i.test(m)?"No connection to the database. Check your internet and try again.":m};
+const loadJs=src=>loadJs[src]||(loadJs[src]=new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{delete loadJs[src];no(new Error("Could not load a required file. Check your internet and try again."))};document.head.append(s)}));
+function openUrl(u){const t=tg();if(t&&/^https/.test(u))t.openLink(u);else{const a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";document.body.append(a);a.click();a.remove()}}
+
+/* ---------- data: Supabase ---------- */
+function cloud(sb){
+  const ok=r=>{if(r.error)throw r.error;return r.data};
+  return{
+    async session(){return(await sb.auth.getSession()).data.session},
+    async isMember(){return ok(await sb.rpc("is_member"))},
+    async signIn(email,password){ok(await sb.auth.signInWithPassword({email,password}));
+      if(!await this.isMember()){await sb.auth.signOut();throw new Error("This email does not have access.")}},
+    signOut:()=>sb.auth.signOut({scope:"local"}),
+    async reset(email){ok(await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}))},
+    async setPassword(password){ok(await sb.auth.updateUser({password}))},
+    async companies(){return ok(await sb.from("companies").select("*").order("sort"))},
+    async drivers(c){return ok(await sb.from("drivers").select("*").eq("company_id",c).order("name"))},
+    async charges(c){return ok(await sb.from("charges").select("*").eq("company_id",c).order("created_at"))},
+    async loads(c,a,b){let out=[];for(let i=0;;i+=1000){const p=ok(await sb.from("loads").select("*").eq("company_id",c).gte("delivery_date",a).lte("delivery_date",b).order("delivery_date").order("id").range(i,i+999));out=out.concat(p);if(p.length<1000)return out}},
+    async save(t,row){return ok(await sb.from(t).upsert(row).select().single())},
+    async remove(t,id){ok(await sb.from(t).delete().eq("id",id))},
+    async upload(path,blob){ok(await sb.storage.from("files").upload(path,blob,{contentType:blob.type}));return path},
+    async drop(paths){if(paths.length)await sb.storage.from("files").remove(paths)},
+    async sign(paths){const r=ok(await sb.storage.from("files").createSignedUrls(paths,3600));const m={};r.forEach(x=>{if(x.signedUrl)m[x.path]=x.signedUrl});return m},
+    async exportFile(blob,name){const p="exports/"+uid()+"/"+name;await this.upload(p,blob);return ok(await sb.storage.from("files").createSignedUrl(p,86400,{download:name})).signedUrl},
+    async share(payload){const r=ok(await sb.from("shares").insert({payload}).select("token").single());return location.origin+location.pathname+"?s="+r.token},
+    async getShare(t){return ok(await sb.rpc("get_share",{t}))}
+  }}
+/* ---------- data: demo, in memory only ---------- */
+function demo(){
+  const w=weekOf(today()),cs=[1,2,3,4,5].map(n=>({id:"c"+n,name:"Company "+n,sort:n})),D=[],L=[],H=[],F={};
+  cs.forEach((c,i)=>{const mk=(id,x)=>{const d={id:c.id+id,company_id:c.id,active:true,phone:"",name2:"",...x};D.push(d);return d};
+    const ds=[mk("a",{type:"solo",name:"Sample Driver A",truck:"10"+(i+1)}),mk("b",{type:"team",name:"Sample Driver B",name2:"Sample Driver C",truck:"20"+(i+1)})];
+    const lanes=[["Chicago, IL","Dallas, TX",967],["Dallas, TX","Atlanta, GA",781],["Joliet, IL","Columbus, OH",349]];
+    for(let k=0;k<8;k++)ds.forEach((d,j)=>lanes.slice(0,2+j).forEach((l,n)=>L.push({id:uid(),company_id:c.id,driver_id:d.id,load_no:"DEMO-"+(1000+L.length),origin:l[0],destination:l[1],pickup_date:add(w,-7*k+n),delivery_date:add(w,-7*k+n+1),miles:l[2],rate:Math.round(l[2]*(2.1+((k+n+i)%4)*.15+j*.4)),status:k?"delivered":n?"booked":"in_transit",notes:"",photos:[],bols:[]})));
+    H.push({id:uid(),company_id:c.id,driver_id:null,name:"Dispatch fee",kind:"percent",amount:10,start_week:add(w,-70),end_week:null},{id:uid(),company_id:c.id,driver_id:null,name:"Insurance",kind:"fixed",amount:250,start_week:add(w,-70),end_week:null})});
+  const T={companies:cs,drivers:D,loads:L,charges:H},cp=x=>JSON.parse(JSON.stringify(x));
+  return{session:async()=>({}),isMember:async()=>true,signOut:async()=>toast("Demo has no sign-in."),setPassword:async()=>{throw new Error("Works after setup.")},
+    companies:async()=>cp(cs),drivers:async c=>cp(D.filter(x=>x.company_id===c)),charges:async c=>cp(H.filter(x=>x.company_id===c)),
+    loads:async(c,a,b)=>cp(L.filter(x=>x.company_id===c&&x.delivery_date>=a&&x.delivery_date<=b).sort((p,q)=>p.delivery_date.localeCompare(q.delivery_date))),
+    async save(t,r){const a=T[t],i=a.findIndex(x=>x.id===r.id);if(i<0)a.push(cp(r));else a[i]={...a[i],...cp(r)};return r},
+    async remove(t,id){if(t==="drivers"&&(L.some(x=>x.driver_id===id)||H.some(x=>x.driver_id===id)))throw new Error("violates foreign key constraint");T[t].splice(T[t].findIndex(x=>x.id===id),1)},
+    async upload(p,b){F[p]=URL.createObjectURL(b);return p},drop:async()=>{},sign:async p=>Object.fromEntries(p.map(x=>[x,F[x]])),
+    exportFile:async b=>URL.createObjectURL(b),share:async()=>null}
+}
+
+/* ---------- state ---------- */
+let api, S={cid:null,tab:"loads",week:weekOf(today()),stmt:null,companies:[],drivers:[],loads:[],charges:[],filter:""}, signed={}, seq=0;
+const co=()=>S.companies.find(c=>c.id===S.cid), drv=id=>S.drivers.find(d=>d.id===id);
+
+/* ---------- calculations (all money in cents) ---------- */
+const applies=(c,d,w)=>(!c.driver_id||c.driver_id===d.id)&&c.start_week<=w&&(!c.end_week||c.end_week>=w);
+const basis=c=>c.kind==="percent"?+c.amount+"% of gross":c.kind==="per_mile"?"$"+(+c.amount)+" per mile":"Fixed";
+function calc(d,w){
+  const end=add(w,6),loads=S.loads.filter(l=>l.driver_id===d.id&&l.delivery_date>=w&&l.delivery_date<=end),paid=loads.filter(l=>l.status!=="cancelled");
+  const gross=paid.reduce((a,l)=>a+cents(l.rate),0),miles=paid.reduce((a,l)=>a+(+l.miles||0),0);
+  const charges=d.active||loads.length?S.charges.filter(c=>applies(c,d,w)).map(c=>({id:c.id,name:c.name,basis:basis(c),amount:c.kind==="percent"?Math.round(gross*c.amount/100+1e-7):c.kind==="per_mile"?Math.round(miles*c.amount*100+1e-7):cents(c.amount)})):[];
+  const total=charges.reduce((a,c)=>a+c.amount,0);
+  return{driver:d,loads,paid,gross,miles,charges,total,net:gross-total}
+}
+const sum=(a,k)=>a.reduce((x,y)=>x+y[k],0);
+function weekRows(w){return S.drivers.map(d=>calc(d,w)).filter(r=>r.driver.active||r.loads.length)}
+function payload(rows){return{company:co().name,from:S.week,to:add(S.week,6),statements:rows.map(r=>({driver:dname(r.driver),type:r.driver.type,truck:r.driver.truck||"",
+  loads:r.paid.map(l=>({no:l.load_no||"",origin:l.origin||"",destination:l.destination||"",date:l.delivery_date,miles:+l.miles||0,rate:cents(l.rate)})),
+  gross:r.gross,miles:r.miles,charges:r.charges.map(({name,basis,amount})=>({name,basis,amount})),total:r.total,net:r.net}))}}
+
+/* ---------- loading ---------- */
+async function refresh(){
+  const n=++seq,c=S.cid;if(!c)return render();
+  try{const[a,b,l]=await Promise.all([api.drivers(c),api.charges(c),api.loads(c,add(S.week,-49),add(S.week,6))]);
+    if(n!==seq)return;S.drivers=a;S.charges=b;S.loads=l;render()}
+  catch(e){if(n===seq){$("main").innerHTML=`<div class="empty"><h2>Could not load data</h2><p>${esc(say(e))}</p><button class="btn pri" data-act="retry">Try again</button></div>`}}
+}
+async function hydrate(root=document){
+  const els=$$("[data-path]",root),need=[...new Set(els.map(e=>e.dataset.path))].filter(p=>!signed[p]||signed[p].t<Date.now()-3e6);
+  try{if(need.length){const m=await api.sign(need);for(const p in m)signed[p]={u:m[p],t:Date.now()}}}catch(e){toast("Could not load photos.")}
+  els.forEach(e=>{const s=signed[e.dataset.path];if(s&&e.tagName==="IMG")e.src=s.u})
+}
+
+/* ---------- views ---------- */
+function shell(){
+  $("#app").innerHTML=(DEMO?`<div class="demo">Demo with sample data. Nothing is saved until the database is connected.</div>`:"")+
+  `<header><div class="wrap top"><h1>Dispatching Assistant</h1><button class="btn" data-act="settings">Settings</button></div>
+  <div class="wrap cos" id="cos" aria-label="Companies"></div>
+  <nav class="nav">${[["loads","Loads"],["gross","Gross Weekly"],["drivers","Drivers"],["charges","Charges"]].map(t=>`<button data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join("")}</nav></header><main class="wrap"><p class="mute">Loading…</p></main>`;
+  // a fixed nav inside the sticky header still anchors to the screen
+  bar();
+}
+function bar(){
+  $("#cos").innerHTML=S.companies.map(c=>`<button data-act="co" data-v="${esc(c.id)}" aria-pressed="${c.id===S.cid}">${esc(c.name)}</button>`).join("");
+  $$(".nav button").forEach(b=>b.dataset.v===S.tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+}
+const weekNav=()=>`<div class="week"><button class="btn" data-act="week" data-v="-7" aria-label="Previous week">‹</button><div>${range(S.week)}<small>${S.week===weekOf(today())?"This week":`<button class="link" style="min-height:28px" data-act="thisWeek">Go to this week</button>`}</small></div><button class="btn" data-act="week" data-v="7" aria-label="Next week">›</button></div>`;
+const thumbs=l=>{const t=[...l.photos.map(f=>[f,"Load"]),...l.bols.map(f=>[f,"BOL"])];return t.length?`<div class="thumbs">${t.map(([f,k])=>`<button class="th" data-act="open" data-path="${esc(f.path)}" data-pdf="${/\.pdf$/.test(f.path)?1:""}" aria-label="Open ${k} file">${/\.pdf$/.test(f.path)?"PDF":`<img alt="" data-path="${esc(f.path)}">`}<small>${k}</small></button>`).join("")}</div>`:""};
+function loadCard(l){const c=cents(l.rate);return`<li class="card"><div class="row sp"><span class="mute">${esc(dname(drv(l.driver_id)))}${l.load_no?" · "+esc(l.load_no):""}</span><span class="tag ${l.status}">${STATUS[l.status]}</span></div>
+  <div class="lane"><span>${esc(l.origin||"Origin")}</span><em class="num">${mi(l.miles)} mi</em><span>${esc(l.destination||"Destination")}</span></div>
+  <div class="row sp num"><span><b>${usd(c)}</b> <span class="mute">${rpm(c,+l.miles)}/mi · delivers ${fmt(l.delivery_date)}</span></span><button class="btn" data-act="editLoad" data-v="${esc(l.id)}">Edit</button></div>${thumbs(l)}</li>`}
+function render(){
+  const m=$("main");if(!m)return;bar();
+  if(S.tab==="loads"){
+    const e=add(S.week,6);let L=S.loads.filter(l=>l.delivery_date>=S.week&&l.delivery_date<=e);if(S.filter&&!drv(S.filter))S.filter="";if(S.filter)L=L.filter(l=>l.driver_id===S.filter);
+    m.innerHTML=weekNav()+`<div class="row sp" style="margin-bottom:14px;flex-wrap:nowrap"><select id="filter" aria-label="Filter by driver"><option value="">All drivers</option>${S.drivers.map(d=>`<option value="${esc(d.id)}" ${d.id===S.filter?"selected":""}>${esc(dname(d))}</option>`).join("")}</select><button class="btn pri" style="flex:none" data-act="addLoad">Add load</button></div>`+
+    (L.length?`<ul class="list">${L.map(loadCard).join("")}</ul>`:S.drivers.length?`<div class="empty"><h2>No loads this week</h2><p>Add a load to start the weekly gross.</p></div>`:`<div class="empty"><h2>Add a driver first</h2><p>Every load belongs to a driver.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`);
+  }else if(S.tab==="gross"&&S.stmt&&drv(S.stmt)){
+    const r=calc(drv(S.stmt),S.week);
+    m.innerHTML=`<button class="btn" data-act="back" style="margin-bottom:12px">‹ All drivers</button>`+weekNav()+`<section class="panel">${stmtHtml(payload([r]).statements[0])}</section>${exportBar()}<div class="row" style="margin-bottom:14px"><button class="btn pri" data-act="addLoad" data-driver="${esc(S.stmt)}">Add load</button><button class="btn" data-act="addCharge" data-driver="${esc(S.stmt)}">Add charge</button></div>${r.loads.length?`<h2 style="margin:18px 0 10px">Loads and documents</h2><ul class="list">${r.loads.map(loadCard).join("")}</ul>`:""}`;
+  }else if(S.tab==="gross"){
+    S.stmt=null;const R=weekRows(S.week),g=sum(R,"gross"),t=sum(R,"total"),ml=sum(R,"miles"),n=R.reduce((a,r)=>a+r.paid.length,0);
+    const W=[];for(let i=7;i>=0;i--){const w=add(S.week,-7*i);W.push([w,sum(S.drivers.map(d=>calc(d,w)),"gross")])}const mx=Math.max(1,...W.map(x=>x[1]));
+    m.innerHTML=weekNav()+`<section class="panel"><p class="mute">${esc(co().name)}: weekly gross</p><p class="big num">${usd(g)}</p><div class="facts num"><span class="mute"><b style="color:var(--ink)">${usd(t)}</b>Charges</span><span class="mute"><b style="color:var(--ink)">${usd(g-t)}</b>Net</span><span class="mute"><b style="color:var(--ink)">${mi(ml)}</b>Miles</span><span class="mute"><b style="color:var(--ink)">${rpm(g,ml)}</b>Per mile</span><span class="mute"><b style="color:var(--ink)">${n}</b>Loads</span></div></section>
+    <section class="panel"><p class="mute" style="margin-bottom:8px">Gross by week. Tap a week to open it.</p><div class="bars num">${W.map(([w,v])=>`<button data-act="goWeek" data-v="${w}" aria-pressed="${w===S.week}" aria-label="Week ${range(w)}, ${usd(v)}">${v?short(v):"–"}<i style="height:${Math.round(v/mx*82)}px"></i>${fmt(w)}</button>`).join("")}</div></section>`+
+    (R.length?exportBar()+`<div class="drow mute" style="padding:0 14px 6px"><span>Driver</span><span>Gross</span><span>Charges</span><span>Net</span></div><ul class="list">${R.map(r=>`<li><button class="card drow num" data-act="stmt" data-v="${esc(r.driver.id)}"><span><b>${esc(dname(r.driver))}</b><small>${r.driver.type==="team"?"Team":"Solo"} · ${r.paid.length} loads · ${mi(r.miles)} mi</small></span><span>${usd(r.gross)}</span><span>${usd(r.total)}</span><b class="${r.net<0?"neg":""}">${usd(r.net)}</b></button></li>`).join("")}</ul><button class="btn pri" style="margin-top:14px" data-act="addLoad">Add load</button>`:`<div class="empty"><h2>No drivers yet</h2><p>Add drivers to see their weekly gross.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`);
+  }else if(S.tab==="drivers"){
+    m.innerHTML=`<div class="row sp" style="margin-bottom:14px"><h2>Drivers</h2><button class="btn pri" data-act="addDriver">Add driver</button></div>`+(S.drivers.length?`<ul class="list">${[...S.drivers].sort((a,b)=>b.active-a.active).map(d=>`<li><button class="card" data-act="editDriver" data-v="${esc(d.id)}"><span class="row sp"><b>${esc(dname(d))}</b><span class="tag ${d.type==="team"?"in_transit":""}">${d.type==="team"?"Team":"Solo"}</span></span><span class="mute">${[d.truck&&"Truck "+esc(d.truck),esc(d.phone||""),d.active?"":"Inactive"].filter(Boolean).join(" · ")||"No truck or phone added"}</span></button></li>`).join("")}</ul>`:`<div class="empty"><h2>No drivers yet</h2><p>Add solo drivers, or two people as one team.</p></div>`);
+  }else{
+    const one=c=>c.end_week===c.start_week,past=c=>c.end_week&&c.end_week<weekOf(today());
+    m.innerHTML=`<div class="row sp" style="margin-bottom:6px"><h2>Charges</h2><button class="btn pri" data-act="addCharge">Add charge</button></div><p class="mute" style="margin-bottom:14px">Charges are taken from each driver's weekly gross automatically.</p>`+(S.charges.length?`<ul class="list">${[...S.charges].sort((a,b)=>!!past(a)-!!past(b)).map(c=>`<li><button class="card" data-act="editCharge" data-v="${esc(c.id)}"><span class="row sp"><b>${esc(c.name)}</b><b class="num">${c.kind==="percent"?+c.amount+"%":c.kind==="per_mile"?"$"+(+c.amount)+"/mi":usd(cents(c.amount))}</b></span><span class="mute">${c.driver_id?esc(dname(drv(c.driver_id))):"All drivers"} · ${one(c)?"Once, week of "+fmt(c.start_week,1):"Every week from "+fmt(c.start_week,1)+(c.end_week?" to "+fmt(add(c.end_week,6),1):"")}</span></button></li>`).join("")}</ul>`:`<div class="empty"><h2>No charges yet</h2><p>Add things like dispatch fee, insurance, fuel or ELD.</p></div>`);
+  }
+  hydrate(m);
+}
+const exportBar=()=>`<div class="row" style="margin-bottom:14px"><button class="btn" data-act="pdf">PDF</button><button class="btn" data-act="xlsx">Excel</button><button class="btn" data-act="link">Share link</button></div>`;
+function stmtHtml(s){return`<h2>${esc(s.driver)}</h2><p class="mute">${s.type==="team"?"Team":"Solo"}${s.truck?" · Truck "+esc(s.truck):""}</p>
+  <div class="scroll"><table class="num"><thead><tr><th>Date</th><th>Load</th><th class="r">Miles</th><th class="r">Rate</th><th class="r">Per mile</th></tr></thead><tbody>${s.loads.map(l=>`<tr><td style="white-space:nowrap">${fmt(l.date)}</td><td>${esc(l.origin||"–")} to ${esc(l.destination||"–")}${l.no?`<br><span class="mute">${esc(l.no)}</span>`:""}</td><td class="r">${mi(l.miles)}</td><td class="r">${usd(l.rate)}</td><td class="r">${rpm(l.rate,l.miles)}</td></tr>`).join("")||`<tr><td colspan="5" class="mute">No loads this week</td></tr>`}
+  <tr><th colspan="2">Gross</th><th class="r">${mi(s.miles)}</th><th class="r">${usd(s.gross)}</th><th class="r">${rpm(s.gross,s.miles)}</th></tr></tbody></table></div>
+  ${s.charges.length?`<table class="num" style="margin-top:12px"><thead><tr><th>Charges</th><th></th><th class="r">Amount</th></tr></thead><tbody>${s.charges.map(c=>`<tr><td>${esc(c.name)}</td><td class="mute">${esc(c.basis)}</td><td class="r">-${usd(c.amount)}</td></tr>`).join("")}<tr><th colspan="2">Total charges</th><th class="r">-${usd(s.total)}</th></tr></tbody></table>`:""}
+  <div class="net num"><span>Net pay</span><b class="${s.net<0?"neg":""}">${usd(s.net)}</b></div>`}
+
+/* ---------- dialogs ---------- */
+const dlg=$("#dlg");
+function form(title,body,onSave,opt={}){
+  dlg.innerHTML=`<form novalidate><div class="row sp"><h2>${title}</h2><button type="button" class="btn" data-act="close">Close</button></div>${body}<p class="err" role="alert" hidden></p><div class="row"><button class="btn pri" style="flex:1">${opt.save||"Save"}</button>${(opt.extra||[]).map((x,i)=>`<button type="button" class="btn ${x.red?"red":""}" data-x="${i}">${x.label}</button>`).join("")}</div></form>`;
+  const f=$("form",dlg),err=m=>{const e=$(".err",f);e.textContent=m;e.hidden=!m;if(m)e.scrollIntoView({block:"nearest"})};
+  const run=async(btn,fn)=>{const t=btn.textContent,all=$$("button",f);err("");all.forEach(b=>b.disabled=true);btn.textContent="Working…";
+    try{const r=await fn();if(r!==false){dlg.close();if(!opt.stay)await refresh()}}catch(e){err(say(e))}finally{all.forEach(b=>b.disabled=false);btn.textContent=t}};
+  f.onsubmit=e=>{e.preventDefault();run($(".pri",f),()=>onSave(f.elements))};
+  $$("[data-x]",f).forEach(b=>b.onclick=()=>{const x=opt.extra[b.dataset.x];if(x.confirm&&!b.dataset.sure){b.dataset.sure=1;b.textContent=x.confirm;return}run(b,x.fn)});
+  if(!dlg.open)dlg.showModal();dlg.scrollTop=0;return f
+}
+const must=(v,m)=>{if(v===null||v===""||Number.isNaN(v))throw new Error(m);return v};
+const drvOpts=(sel,all)=>(all?`<option value="">All drivers</option>`:`<option value="">Choose driver</option>`)+S.drivers.filter(d=>d.active||d.id===sel).map(d=>`<option value="${esc(d.id)}" ${d.id===sel?"selected":""}>${esc(dname(d))}</option>`).join("");
+function driverForm(d){
+  const n=!d;d=d||{type:"solo",active:true};
+  const f=form(n?"Add driver":"Edit driver",`<label>Type<select name="type"><option value="solo">Solo</option><option value="team" ${d.type==="team"?"selected":""}>Team (two drivers)</option></select></label>
+  <label><span id="n1">Driver name</span><input name="name1" value="${esc(d.name)}" autocomplete="off"></label><label id="second">Second driver name<input name="name2" value="${esc(d.name2)}" autocomplete="off"></label>
+  <div class="g2"><label>Truck number<input name="truck" value="${esc(d.truck)}"></label><label>Phone<input name="phone" type="tel" value="${esc(d.phone)}"></label></div>${n?"":`<label class="chk"><input type="checkbox" name="active" ${d.active?"checked":""}>Active driver</label>`}`,
+  async e=>{const team=e.type.value==="team",name=must(e.name1.value.trim(),"Enter the driver's name."),name2=team?must(e.name2.value.trim(),"Enter the second driver's name."):null;
+    await api.save("drivers",{id:d.id||uid(),company_id:S.cid,type:e.type.value,name,name2,truck:e.truck.value.trim()||null,phone:e.phone.value.trim()||null,active:n||e.active.checked})},
+  n?{}:{extra:[{label:"Delete",confirm:"Tap again to delete",red:1,fn:async()=>{try{await api.remove("drivers",d.id)}catch(e){if(/foreign key/.test(e.message))throw new Error("This driver has loads or charges. Turn off “Active driver” instead, so past weeks stay correct.");throw e}}}]});
+  const up=()=>{const t=f.elements.type.value==="team";$("#second",f).hidden=!t;$("#n1",f).textContent=t?"First driver name":"Driver name"};f.elements.type.onchange=up;up();
+}
+async function shrink(file){
+  if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){if(file.size>10485760)throw new Error("The PDF is larger than 10 MB.");return[new Blob([file],{type:"application/pdf"}),"pdf"]}
+  const u=URL.createObjectURL(file);
+  try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,1800/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.82));if(!b)throw 0;return[b,"jpg"]}
+  catch(e){throw new Error("Could not read “"+file.name+"”. Use a JPG, PNG or PDF.")}finally{URL.revokeObjectURL(u)}
+}
+function loadForm(l,driver){
+  const n=!l,now=today(),inWeek=now>=S.week&&now<=add(S.week,6);
+  l=l||{driver_id:driver||S.filter,delivery_date:inWeek?now:S.week,pickup_date:inWeek?now:S.week,status:"booked",photos:[],bols:[]};
+  const keep={photos:[...l.photos],bols:[...l.bols]};
+  const files=(k,label,accept)=>`<div class="fld"><span>${label}</span><div class="thumbs" id="k-${k}" style="margin:0"></div><input type="file" name="${k}" aria-label="${label}" accept="${accept}" multiple></div>`;
+  const f=form(n?"Add load":"Edit load",`<label>Driver<select name="driver">${drvOpts(l.driver_id)}</select></label>
+  <div class="g3"><label>Miles<input name="miles" inputmode="decimal" value="${l.miles??""}"></label><label>Rate, $<input name="rate" inputmode="decimal" value="${l.rate??""}"></label><label>Per mile, $<input name="rpm" inputmode="decimal" value="${l.miles>0?(l.rate/l.miles).toFixed(2):""}"></label></div><p class="hint" style="margin-top:-8px">Enter miles and one of the two prices. The other is calculated.</p>
+  <div class="g2"><label>From<input name="origin" value="${esc(l.origin)}" placeholder="City, ST"></label><label>To<input name="destination" value="${esc(l.destination)}" placeholder="City, ST"></label></div>
+  <div class="g2"><label>Pickup date<input type="date" name="pickup" value="${l.pickup_date||""}"></label><label>Delivery date<input type="date" name="delivery" value="${l.delivery_date}"></label></div><p class="hint" style="margin-top:-8px">The delivery date decides which week the load counts in.</p>
+  <div class="g2"><label>Load number<input name="no" value="${esc(l.load_no)}"></label><label>Status<select name="status">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===l.status?"selected":""}>${v}</option>`).join("")}</select></label></div>
+  ${files("photos","Load photo","image/*")}${files("bols","BOL (optional)","image/*,application/pdf")}<label>Notes<textarea name="notes" rows="2">${esc(l.notes)}</textarea></label>`,
+  async e=>{
+    const driver_id=must(e.driver.value,"Choose a driver."),miles=must(num(e.miles.value),"Enter the miles as a number."),rate=must(num(e.rate.value),"Enter the rate as a number."),delivery=must(e.delivery.value,"Choose the delivery date.");
+    if(e.pickup.value&&e.pickup.value>delivery)throw new Error("Delivery date is before the pickup date.");
+    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
+    try{for(const k of["photos","bols"])for(const file of e[k].files){const[b,x]=await shrink(file),p=S.cid+"/"+row.id+"/"+uid()+"."+x;await api.upload(p,b);added.push(p);row[k].push({path:p})}
+      await api.save("loads",row)}catch(x){api.drop(added).catch(()=>{});throw x}
+    const have=new Set([...row.photos,...row.bols].map(x=>x.path));api.drop([...l.photos,...l.bols].map(x=>x.path).filter(p=>!have.has(p))).catch(()=>{});
+    if(weekOf(delivery)!==S.week){S.week=weekOf(delivery)}toast("Load saved")
+  },n?{}:{extra:[{label:"Delete",confirm:"Tap again to delete",red:1,fn:async()=>{await api.remove("loads",l.id);api.drop([...l.photos,...l.bols].map(x=>x.path)).catch(()=>{})}}]});
+  const E=f.elements;let last="rate";
+  const sync=()=>{const m=num(E.miles.value);if(!(m>0))return;if(last==="rpm"){const r=num(E.rpm.value,1);if(r>=0&&r!==null)E.rate.value=(m*r).toFixed(2)}else{const r=num(E.rate.value);if(r>=0&&r!==null)E.rpm.value=(r/m).toFixed(2)}};
+  E.miles.oninput=sync;E.rate.oninput=()=>{last="rate";sync()};E.rpm.oninput=()=>{last="rpm";sync()};
+  const show=()=>{for(const k in keep){const b=$("#k-"+k,f);b.hidden=!keep[k].length;b.innerHTML=keep[k].map((x,i)=>`<button type="button" class="th" data-rm="${k}" data-i="${i}" aria-label="Remove file">${/\.pdf$/.test(x.path)?"PDF":`<img alt="" data-path="${esc(x.path)}">`}<small>Remove</small></button>`).join("")}$$("[data-rm]",f).forEach(b=>b.onclick=()=>{keep[b.dataset.rm].splice(+b.dataset.i,1);show()});hydrate(f)};show();
+}
+function chargeForm(c,driver){
+  const n=!c;c=c||{driver_id:driver||null,kind:"fixed",start_week:S.week,end_week:driver?S.week:null};const once=c.end_week===c.start_week;
+  form(n?"Add charge":"Edit charge",`<label>Name<input name="cname" value="${esc(c.name)}" placeholder="Insurance, fuel, dispatch fee"></label><label>Driver<select name="driver">${drvOpts(c.driver_id,1)}</select></label>
+  <div class="g2"><label>How it is counted<select name="kind">${[["fixed","Fixed amount, $"],["percent","Percent of gross, %"],["per_mile","Per mile, $"]].map(k=>`<option value="${k[0]}" ${k[0]===c.kind?"selected":""}>${k[1]}</option>`).join("")}</select></label><label>Amount<input name="amount" inputmode="decimal" value="${c.amount??""}"></label></div>
+  <div class="g2"><label>Repeats<select name="rep"><option value="weekly">Every week</option><option value="once" ${once?"selected":""}>One time</option></select></label><label>Week of<input type="date" name="start" value="${c.start_week}"></label></div>${n?"":`<p class="hint">Editing also changes past weeks where this charge was used. For a new price, stop this charge and add a new one.</p>`}`,
+  async e=>{const name=must(e.cname.value.trim(),"Enter a name for the charge."),amount=must(num(e.amount.value),"Enter the amount as a number."),start=weekOf(must(e.start.value,"Choose the week."));if(e.kind.value==="percent"&&amount>100)throw new Error("Percent cannot be more than 100.");
+    if(e.rep.value!=="once"&&!once&&c.end_week&&c.end_week<start)throw new Error("This charge stopped before that week. Add a new charge instead.");
+    await api.save("charges",{id:c.id||uid(),company_id:S.cid,driver_id:e.driver.value||null,name,kind:e.kind.value,amount,start_week:start,end_week:e.rep.value==="once"?start:once?null:c.end_week||null})},
+  n?{}:{extra:[...(!c.end_week&&c.start_week<weekOf(today())?[{label:"Stop from this week",fn:()=>api.save("charges",{...c,end_week:add(weekOf(today()),-7)})}]:[]),{label:"Delete",confirm:"Tap again to delete",red:1,fn:()=>api.remove("charges",c.id)}]});
+}
+function settings(){
+  form("Settings",`<div class="fld"><span>Company names</span>${S.companies.map((c,i)=>`<input name="co${i}" aria-label="Company ${i+1}" value="${esc(c.name)}">`).join("")}</div>`,
+  async e=>{for(const[i,c]of S.companies.entries()){const v=must(e["co"+i].value.trim(),"A company name is empty.");if(v!==c.name)await api.save("companies",{...c,name:v})}S.companies=await api.companies()},
+  {save:"Save names",extra:DEMO?[]:[{label:"Change password",fn:async()=>{passForm();return false}},{label:"Sign out",fn:async()=>{await api.signOut();location.reload();return false}}]});
+}
+function passForm(){form("New password",`<label>New password<input type="password" name="p1" autocomplete="new-password"></label><label>Repeat password<input type="password" name="p2" autocomplete="new-password"></label><p class="hint">At least 10 characters.</p>`,async e=>{if(e.p1.value.length<10)throw new Error("Use at least 10 characters.");if(e.p1.value!==e.p2.value)throw new Error("The two passwords are different.");await api.setPassword(e.p1.value);toast("Password changed")},{save:"Change password",stay:1})}
+async function login(msg){
+  $("#app").innerHTML=`<div class="login"><form novalidate><div><h1>Dispatching Assistant</h1><p class="mute">Private. Sign in with an approved email.</p></div><label>Email<input type="email" name="email" autocomplete="username" autocapitalize="off"></label><label>Password<input type="password" name="password" autocomplete="current-password"></label><p class="err" role="alert" ${msg?"":"hidden"}>${esc(msg)}</p><button class="btn pri">Sign in</button><button type="button" class="link" id="forgot">Forgot password</button></form></div>`;
+  const f=$("form"),er=m=>{$(".err",f).textContent=m;$(".err",f).hidden=!m},b=$(".pri",f);
+  f.onsubmit=async e=>{e.preventDefault();er("");b.disabled=true;try{await api.signIn(f.elements.email.value.trim().toLowerCase(),f.elements.password.value);await start()}catch(x){er(/invalid login/i.test(x.message)?"Wrong email or password.":say(x));b.disabled=false}};
+  $("#forgot").onclick=async()=>{const m=f.elements.email.value.trim().toLowerCase();if(!m)return er("Enter your email first.");try{await api.reset(m);er("");toast("If this email has access, a reset link was sent.")}catch(x){er(say(x))}};
+}
+
+/* ---------- exports ---------- */
+const safe=s=>s.replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"")||"statement";
+const fname=(p,x)=>safe((p.statements.length===1?p.statements[0].driver:p.company)+" "+p.from)+"."+x;
+async function makePdf(p){
+  await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  const d=new jspdf.jsPDF({unit:"pt",format:"letter"}),L=44,R=568,t=s=>String(s).replace(/[ʻʼ‘’]/g,"'").replace(/[–—]/g,"-").replace(/[^\x20-\xff]/g,"?");let y=0;
+  const col=c=>d.setTextColor(...c),ink=[20,40,61],mut=[86,106,127];
+  const T=(s,x,o={})=>{d.setFont("helvetica",o.b?"bold":"normal");d.setFontSize(o.z||10);col(o.c||ink);d.text(t(s),x,y,{align:o.a||"left"})};
+  const need=h=>{if(y+h>745){d.addPage();y=54}},rule=()=>{d.setDrawColor(213,221,230);d.line(L,y,R,y)};
+  p.statements.forEach((s,i)=>{if(i)d.addPage();
+    d.setFillColor(220,235,250);d.rect(0,0,612,92,"F");y=40;T(p.company,L,{b:1,z:17});T("Weekly statement",R,{a:"right",c:mut});y=62;T(s.driver,L,{b:1,z:12});T(range(p.from),R,{a:"right",b:1});y=78;T((s.type==="team"?"Team":"Solo")+(s.truck?", truck "+s.truck:""),L,{c:mut,z:9});
+    const head=()=>{T("Date",L,{b:1,c:mut,z:9});T("Load",96,{b:1,c:mut,z:9});T("Miles",420,{b:1,a:"right",c:mut,z:9});T("Rate",500,{b:1,a:"right",c:mut,z:9});T("Per mile",R,{b:1,a:"right",c:mut,z:9});y+=6;rule();y+=15};
+    y=120;head();
+    s.loads.forEach(l=>{d.setFont("helvetica","normal");d.setFontSize(10);const q=d.splitTextToSize(t((l.origin||"-")+" to "+(l.destination||"-")+(l.no?"  ("+l.no+")":"")),270),h=q.length*12+10;if(y+h>745){d.addPage();y=54;head()}
+      T(fmt(l.date),L);T(mi(l.miles),420,{a:"right"});T(usd(l.rate),500,{a:"right"});T(rpm(l.rate,l.miles).replace("–","-"),R,{a:"right"});const y0=y;q.forEach(z=>{T(z,96);y+=12});y=y0+h-10;rule();y+=14});
+    if(!s.loads.length){T("No loads this week",L,{c:mut});y+=18}
+    need(30);T("Gross",L,{b:1});T(mi(s.miles),420,{a:"right",b:1});T(usd(s.gross),500,{a:"right",b:1});T(rpm(s.gross,s.miles).replace("–","-"),R,{a:"right",b:1});y+=34;
+    if(s.charges.length){need(60);T("Charges",L,{b:1,c:mut,z:9});T("Amount",R,{b:1,a:"right",c:mut,z:9});y+=6;rule();y+=15;s.charges.forEach(c=>{need(20);T(c.name.slice(0,48),L);T(c.basis,300,{c:mut});T("-"+usd(c.amount),R,{a:"right"});y+=6;rule();y+=14});need(20);T("Total charges",L,{b:1});T("-"+usd(s.total),R,{b:1,a:"right"});y+=22}
+    need(44);d.setFillColor(220,235,250);d.roundedRect(L,y,R-L,38,6,6,"F");y+=25;T("Net pay",L+12,{b:1,z:12});T(usd(s.net),R-12,{b:1,z:16,a:"right"})});
+  return d.output("blob")
+}
+async function makeXlsx(p){
+  await loadJs("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+  const wb=XLSX.utils.book_new(),$c=c=>({t:"n",v:c/100,z:'"$"#,##0.00'}),F=(f,v,z='"$"#,##0.00')=>({t:"n",f,v,z}),sh=(n,r,w)=>{const s=XLSX.utils.aoa_to_sheet(r);s["!cols"]=w.map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,s,n)};
+  const st=p.statements,n=st.length;
+  const rows=st.map((s,i)=>{const r=i+5;return[s.driver,s.type==="team"?"Team":"Solo",s.truck,s.loads.length,s.miles,$c(s.gross),F(`IF(E${r}>0,F${r}/E${r},0)`,s.miles?s.gross/100/s.miles:0),$c(s.total),F(`F${r}-H${r}`,s.net/100)]});
+  const S_=(c,v,z)=>F(`SUM(${c}5:${c}${n+4})`,v,z);
+  sh("Summary",[[p.company],["Week",range(p.from)],[],["Driver","Type","Truck","Loads","Miles","Gross","Per mile","Charges","Net"],...rows,["Total","","",S_("D",st.reduce((a,s)=>a+s.loads.length,0),"0"),S_("E",sum(st,"miles"),"#,##0.0"),S_("F",sum(st,"gross")/100),F(`IF(E${n+5}>0,F${n+5}/E${n+5},0)`,sum(st,"miles")?sum(st,"gross")/100/sum(st,"miles"):0),S_("H",sum(st,"total")/100),S_("I",sum(st,"net")/100)]],[32,8,9,8,10,13,10,13,13]);
+  let r=1;sh("Loads",[["Driver","Delivery date","Load number","From","To","Miles","Rate","Per mile"],...st.flatMap(s=>s.loads.map(l=>{r++;return[s.driver,l.date,l.no,l.origin,l.destination,l.miles,$c(l.rate),F(`IF(F${r}>0,G${r}/F${r},0)`,l.miles?l.rate/100/l.miles:0)]}))],[32,13,16,22,22,9,12,10]);
+  sh("Charges",[["Driver","Charge","How it is counted","Amount"],...st.flatMap(s=>s.charges.map(c=>[s.driver,c.name,c.basis,$c(c.amount)]))],[32,24,20,12]);
+  return new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})
+}
+function ready(title,note,url,name){
+  dlg.innerHTML=`<div class="dlg"><div class="row sp"><h2>${title}</h2><button class="btn" data-act="close">Close</button></div><p class="mute">${note}</p>${/^blob:/.test(url)?`<a class="btn pri" href="${esc(url)}" download="${esc(name)}">Download</a>`:`<input readonly aria-label="Link" value="${esc(url)}"><div class="row"><button class="btn pri" style="flex:1" id="go">Open</button><button class="btn" id="cp">Copy link</button><button class="btn" id="tgs">Send in Telegram</button></div>`}</div>`;
+  if($("#go")){$("#go").onclick=()=>openUrl(url);$("#cp").onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(url)}catch(x){const i=$("input",dlg);i.select();document.execCommand("copy")}b.textContent="Copied"};
+    $("#tgs").onclick=()=>{const u="https://t.me/share/url?url="+encodeURIComponent(url),t=tg();t?t.openTelegramLink(u):openUrl(u)}}
+  if(!dlg.open)dlg.showModal()
+}
+async function exportAs(k,btn){
+  const rows=S.stmt?[calc(drv(S.stmt),S.week)]:weekRows(S.week).filter(r=>r.loads.length||r.total);
+  if(!rows.length)return toast("Nothing to export this week.");
+  const p=payload(rows),t=btn.textContent;btn.disabled=true;btn.textContent="Working…";
+  try{if(k==="link"){const u=await api.share(p);if(!u)return toast("Share links work after the database is connected.");ready("Link is ready","Anyone with this link can see this statement for 30 days. It does not include photos or BOLs.",u)}
+    else{const n=fname(p,k),b=await(k==="pdf"?makePdf(p):makeXlsx(p));ready((k==="pdf"?"PDF":"Excel file")+" is ready",DEMO?n:n+". The link works for 24 hours.",await api.exportFile(b,n),n)}}
+  catch(e){toast(say(e))}finally{btn.disabled=false;btn.textContent=t}
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;const v=b.dataset.v;
+  ({tab(){S.tab=v;S.stmt=null;render();scrollTo(0,0)},co(){if(v===S.cid)return;S.cid=v;S.stmt=null;S.filter="";S.drivers=S.loads=S.charges=[];try{localStorage.setItem("co",v)}catch(x){}bar();$("main").innerHTML=`<p class="mute">Loading…</p>`;refresh()},
+  week(){S.week=add(S.week,+v);refresh()},goWeek(){S.week=v;refresh()},thisWeek(){S.week=weekOf(today());refresh()},retry:refresh,back(){S.stmt=null;render()},stmt(){S.stmt=v;render();scrollTo(0,0)},
+  settings,close(){dlg.close()},closeView(){$("#view").close()},
+  addLoad(){S.drivers.some(d=>d.active)?loadForm(null,b.dataset.driver):(toast("Add a driver first."),driverForm())},editLoad(){loadForm(S.loads.find(l=>l.id===v))},addDriver(){driverForm()},editDriver(){driverForm(drv(v))},addCharge(){chargeForm(null,b.dataset.driver)},editCharge(){chargeForm(S.charges.find(c=>c.id===v))},
+  pdf(){exportAs("pdf",b)},xlsx(){exportAs("xlsx",b)},link(){exportAs("link",b)},
+  open(){const s=signed[b.dataset.path];if(!s)return toast("Still loading. Try again in a moment.");if(b.dataset.pdf)openUrl(s.u);else{$("#view img").src=s.u;$("#view").showModal()}}
+  }[b.dataset.act]||(()=>{}))()
+});
+document.addEventListener("change",e=>{if(e.target.id==="filter"){S.filter=e.target.value;render()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.cid&&$("main")&&!dlg.open)refresh()});
+
+/* ---------- start ---------- */
+async function start(){
+  S.companies=await api.companies();let c;try{c=localStorage.getItem("co")}catch(x){}
+  S.cid=(S.companies.find(x=>x.id===c)||S.companies[0]||{}).id;shell();if(!S.cid)$("main").innerHTML=`<div class="empty"><h2>No companies found</h2><p>Run setup.sql in Supabase, then reopen the app.</p></div>`;else await refresh()
+}
+function telegram(n=0){const t=tg();if(!t){if(n<25)setTimeout(telegram,200,n+1);return}t.ready();t.expand();try{t.setHeaderColor("#ffffff");t.setBackgroundColor("#eef1f4");t.isVersionAtLeast("7.7")&&t.disableVerticalSwipes()}catch(x){}}
+(async()=>{
+  telegram();
+  try{
+    if(DEMO){api=demo();return await start()}
+    let role="";try{role=JSON.parse(atob(C.SUPABASE_KEY.split(".")[1])).role}catch(x){}
+    if(/^sb_secret_/.test(C.SUPABASE_KEY)||role==="service_role")throw new Error("The secret key is in this file. Delete that key in Supabase now and use the publishable (anon) key.");
+    const recovery=/type=recovery/.test(location.hash),token=new URLSearchParams(location.search).get("s");
+    await loadJs("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+    api=cloud(supabase.createClient(C.SUPABASE_URL.trim().replace(/\/(rest\/v1\/?)?$/,""),C.SUPABASE_KEY.trim()));
+    if(token){const p=await api.getShare(token).catch(()=>null);$("#app").innerHTML=`<main class="wrap">${p?`<h1 style="font-size:24px">${esc(p.company)}</h1><p class="mute" style="margin-bottom:14px">Weekly statement, ${range(p.from)}</p>${p.statements.map(s=>`<section class="panel">${stmtHtml(s)}</section>`).join("")}`:`<div class="empty"><h2>This link is not available</h2><p>It may have expired. Ask the sender for a new one.</p></div>`}</main>`;return}
+    if(!await api.session())return login(recovery?"This reset link has expired. Request a new one.":"");
+    if(!await api.isMember()){await api.signOut();return login("This email does not have access.")}
+    await start();if(recovery)passForm()
+  }catch(e){$("#app").innerHTML=`<div class="login"><div class="empty"><h2>Could not start</h2><p>${esc(say(e))}</p><button class="btn pri" onclick="location.reload()">Try again</button></div></div>`}
+})();
+</script>
+</body>
+</html>
