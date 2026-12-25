@@ -262,10 +262,10 @@ function render(){
     m.innerHTML=weekNav(S.filter)+`<div class="row sp" style="margin-bottom:14px;flex-wrap:nowrap"><select id="filter" aria-label="Filter by driver"><option value="">All drivers</option>${S.drivers.map(d=>`<option value="${esc(d.id)}" ${d.id===S.filter?"selected":""}>${esc(dname(d))}</option>`).join("")}</select><button class="btn pri" style="flex:none" data-act="addLoad">Add load</button></div>`+
     (L.length?`<ul class="list">${L.map(loadCard).join("")}</ul>`:S.drivers.length?`<div class="empty"><h2>No loads this week</h2><p>Add a load to start the weekly gross.</p></div>`:`<div class="empty"><h2>Add a driver first</h2><p>Every load belongs to a driver.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`);
   }else if(S.tab==="statement"){
-    const R=weekRows(S.week);if(!R.some(x=>x.driver.id===S.sd)){const q=S.loads[S.loads.length-1];S.sd=((R.find(x=>x.loads.length)||q&&R.find(x=>x.driver.id===q.driver_id)||R[0]||{}).driver||{}).id||null}
+    const R=weekRows(S.week);if(!S.picked||!R.some(x=>x.driver.id===S.sd)){const q=S.loads[S.loads.length-1];S.sd=((R.find(x=>x.loads.length)||q&&R.find(x=>x.driver.id===q.driver_id)||R[0]||{}).driver||{}).id||null}
     if(!S.sd){m.innerHTML=weekNav()+`<div class="empty"><h2>Add a driver first</h2><p>A statement is made for each driver, every week.</p><button class="btn pri" data-act="addDriver">Add driver</button></div>`;return}
     const x=calc(drv(S.sd),S.week),have=new Set(x.charges.map(c=>c.name.toLowerCase())),P=chargeNames().map((p,i)=>[p,i]).filter(([p])=>!have.has(p.name.toLowerCase()));
-    m.innerHTML=weekNav(S.sd)+`<label style="margin-bottom:14px">Driver<select id="sd">${R.map(q=>`<option value="${esc(q.driver.id)}" ${q.driver.id===S.sd?"selected":""}>${esc(dname(q.driver))}</option>`).join("")}</select></label>
+    m.innerHTML=weekNav(S.sd)+`<label style="margin-bottom:14px">Driver<select id="sd">${[...R].sort((a,b)=>!!b.loads.length-!!a.loads.length).map(q=>`<option value="${esc(q.driver.id)}" ${q.driver.id===S.sd?"selected":""}>${esc(dname(q.driver))} (${q.loads.length?q.loads.length+" loads":"no loads"})</option>`).join("")}</select></label>
     <section class="panel"><h2>${esc(dname(x.driver))}</h2><p class="mute">${x.driver.type==="team"?"Team":"Solo"}${x.driver.truck?" · Tractor "+esc(x.driver.truck):""} · ${x.paid.length} loads · ${mi(x.miles)} mi</p>
     <ul class="lines num"><li><div><span><b>Weekly gross</b></span><b>${usd(x.gross)}</b></div></li>${x.charges.map(c=>`<li><button data-act="editCharge" data-v="${esc(c.id)}"><span>${esc(c.name)}<small>${esc(c.basis)} · Edit</small></span><b class="neg">-${usd(c.amount)}</b></button></li>`).join("")}<li><div><span><b>Total charges</b></span><b class="neg">${x.total?"-":""}${usd(x.total)}</b></div></li></ul>
     <div class="net num"><span>Net pay</span><b class="${x.net<0?"neg":""}">${usd(x.net)}</b></div></section>
@@ -463,15 +463,15 @@ async function exportAs(k,btn){
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;const v=b.dataset.v;
-  ({tab(){S.tab=v;render();scrollTo(0,0)},co(){if(v===S.cid)return;S.cid=v;S.sd=null;S.filter="";S.drivers=S.loads=S.charges=[];try{localStorage.setItem("co",v)}catch(x){}bar();$("main").innerHTML=`<p class="mute">Loading…</p>`;refresh()},
-  week(){S.week=add(S.week,+v);refresh()},goWeek(){S.week=v;refresh()},thisWeek(){S.week=weekOf(today());refresh()},retry:refresh,stmt(){S.sd=v;S.tab="statement";render();scrollTo(0,0)},preset(){chargeForm(null,S.sd,chargeNames()[v])},
+  ({tab(){S.tab=v;render();scrollTo(0,0)},co(){if(v===S.cid)return;S.cid=v;S.sd=null;S.picked=0;S.filter="";S.drivers=S.loads=S.charges=[];try{localStorage.setItem("co",v)}catch(x){}bar();$("main").innerHTML=`<p class="mute">Loading…</p>`;refresh()},
+  week(){S.week=add(S.week,+v);refresh()},goWeek(){S.week=v;refresh()},thisWeek(){S.week=weekOf(today());refresh()},retry:refresh,stmt(){S.sd=v;S.picked=1;S.tab="statement";render();scrollTo(0,0)},preset(){chargeForm(null,S.sd,chargeNames()[v])},
   settings,close(){dlg.close()},closeView(){$("#view").close()},
   addLoad(){S.drivers.some(d=>d.active)?loadForm(null,b.dataset.driver):(toast("Add a driver first."),driverForm())},editLoad(){loadForm(S.loads.find(l=>l.id===v))},addDriver(){driverForm()},editDriver(){driverForm(drv(v))},addCharge(){chargeForm(null,b.dataset.driver)},editCharge(){chargeForm(S.charges.find(c=>c.id===v))},
   pdf(){exportAs("pdf",b)},pdf2(){exportAs("pdf2",b)},xlsx(){exportAs("xlsx",b)},link(){exportAs("link",b)},
   open(){const s=signed[b.dataset.path];if(!s)return toast("Still loading. Try again in a moment.");if(b.dataset.pdf)openUrl(s.u);else{$("#view img").src=s.u;$("#view").showModal()}}
   }[b.dataset.act]||(()=>{}))()
 });
-document.addEventListener("change",e=>{if(e.target.id==="filter"){S.filter=e.target.value;render()}if(e.target.id==="sd"){S.sd=e.target.value;render()}});
+document.addEventListener("change",e=>{if(e.target.id==="filter"){S.filter=e.target.value;render()}if(e.target.id==="sd"){S.sd=e.target.value;S.picked=1;render()}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.cid&&$("main")&&!dlg.open)refresh()});
 
 /* ---------- start ---------- */
