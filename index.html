@@ -148,7 +148,7 @@ const fmt=(i,y)=>i?toD(i).toLocaleDateString("en-US",{timeZone:"UTC",month:"shor
 const range=w=>fmt(w)+" – "+fmt(add(w,6),1);
 const dname=d=>d?(d.type==="team"&&d.name2?d.name+" & "+d.name2:d.name):"Unknown driver";
 // who drove a team load: both, or one of the two
-const crewName=l=>{const d=drv(l.driver_id);return d&&d.type==="team"?(l.crew==="first"?d.name:l.crew==="second"&&d.name2?d.name2:dname(d)):dname(d)};
+const crewName=l=>{const d=drv(l.driver_id);return d&&d.type==="team"?(l.crew==="first"?d.name:l.crew==="second"&&d.name2?d.name2:dname(d)):dname(d)+(d&&l.partner?" & "+l.partner:"")};
 const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",tonu:"TONU (paid)",cancelled:"Cancelled (not paid)"};
 const tg=()=>{const t=window.Telegram&&Telegram.WebApp;return t&&t.platform&&t.platform!=="unknown"?t:null};
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
@@ -330,7 +330,7 @@ function loadForm(l,driver){
   l=l||{driver_id:driver||S.filter,delivery_date:inWeek?now:S.week,pickup_date:inWeek?now:S.week,status:"booked",photos:[],bols:[]};
   const keep={photos:[...l.photos],bols:[...l.bols]};
   const files=(k,label,accept)=>`<div class="fld"><span>${label}</span><div class="thumbs" id="k-${k}" style="margin:0"></div><input type="file" name="${k}" aria-label="${label}" accept="${accept}" multiple></div>`;
-  const f=form(n?"Add load":"Edit load",`<label>Driver<select name="driver">${drvOpts(l.driver_id)}</select></label><label id="who">Who drove this load<select name="crew"></select></label>
+  const f=form(n?"Add load":"Edit load",`<label>Driver<select name="driver">${drvOpts(l.driver_id)}</select></label><label id="who">Who drove this load<select name="crew"></select></label><label id="mate">Team partner (optional)<input name="partner" list="mates" autocomplete="off" value="${esc(l.partner)}" placeholder="Leave empty if the driver was alone"><datalist id="mates"></datalist><span class="hint">The load and its pay still count for the driver above.</span></label>
   <div class="g3"><label>Miles<input name="miles" inputmode="decimal" value="${l.miles??""}"></label><label>Rate, $<input name="rate" inputmode="decimal" value="${l.rate??""}"></label><label>Per mile, $<input name="rpm" inputmode="decimal" value="${l.miles>0?(l.rate/l.miles).toFixed(2):""}"></label></div><p class="hint" style="margin-top:-8px">Enter miles and one of the two prices. The other is calculated.</p>
   <div class="g2"><label>From<input name="origin" value="${esc(l.origin)}" placeholder="City, ST"></label><label>To<input name="destination" value="${esc(l.destination)}" placeholder="City, ST"></label></div>
   <div class="g2"><label>Pickup date<input type="date" name="pickup" value="${l.pickup_date||""}"></label><label>Delivery date<input type="date" name="delivery" value="${l.delivery_date}"></label></div><p class="hint" style="margin-top:-8px">The delivery date decides which week the load counts in.</p>
@@ -339,14 +339,14 @@ function loadForm(l,driver){
   async e=>{
     const driver_id=must(e.driver.value,"Choose a driver."),miles=must(num(e.miles.value),"Enter the miles as a number."),rate=must(num(e.rate.value),"Enter the rate as a number."),delivery=must(e.delivery.value,"Choose the delivery date.");
     if(e.pickup.value&&e.pickup.value>delivery)throw new Error("Delivery date is before the pickup date.");
-    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,crew:e.crew.value||null,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,pickup_time:e.ptime.value.trim()||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
+    const added=[],row={id:l.id||uid(),company_id:S.cid,driver_id,crew:e.crew.value||null,partner:drv(driver_id).type==="team"?null:e.partner.value.trim()||null,miles,rate,load_no:e.no.value.trim()||null,origin:e.origin.value.trim()||null,destination:e.destination.value.trim()||null,pickup_date:e.pickup.value||null,pickup_time:e.ptime.value.trim()||null,delivery_date:delivery,status:e.status.value,notes:e.notes.value.trim()||null,photos:[...keep.photos],bols:[...keep.bols]};
     try{for(const k of["photos","bols"])for(const file of e[k].files){const[b,x]=await shrink(file),p=S.cid+"/"+row.id+"/"+uid()+"."+x;await api.upload(p,b);added.push(p);row[k].push({path:p})}
       await api.save("loads",row)}catch(x){api.drop(added).catch(()=>{});throw x}
     const have=new Set([...row.photos,...row.bols].map(x=>x.path));api.drop([...l.photos,...l.bols].map(x=>x.path).filter(p=>!have.has(p))).catch(()=>{});
     if(weekOf(delivery)!==S.week){S.week=weekOf(delivery)}toast("Load saved")
   },n?{}:{extra:[{label:"Delete",confirm:"Tap again to delete",red:1,fn:async()=>{await api.remove("loads",l.id);api.drop([...l.photos,...l.bols].map(x=>x.path)).catch(()=>{})}}]});
   const E=f.elements;let last="rate";
-  const who=v=>{const d=drv(E.driver.value),t=d&&d.type==="team"&&d.name2;$("#who",f).style.display=t?"grid":"none";E.crew.innerHTML=t?[["","Both drivers"],["first",d.name],["second",d.name2]].map(o=>`<option value="${o[0]}" ${o[0]===v?"selected":""}>${esc(o[1])}</option>`).join(""):`<option value=""></option>`};who(l.crew||"");E.driver.onchange=()=>who("");
+  const who=v=>{const d=drv(E.driver.value),t=d&&d.type==="team"&&d.name2;$("#who",f).style.display=t?"grid":"none";$("#mate",f).style.display=t?"none":"grid";$("#mates",f).innerHTML=S.drivers.filter(x=>x!==d).flatMap(x=>[x.name,x.type==="team"&&x.name2]).filter(Boolean).map(n=>`<option value="${esc(n)}">`).join("");E.crew.innerHTML=t?[["","Both drivers"],["first",d.name],["second",d.name2]].map(o=>`<option value="${o[0]}" ${o[0]===v?"selected":""}>${esc(o[1])}</option>`).join(""):`<option value=""></option>`};who(l.crew||"");E.driver.onchange=()=>who("");
   const sync=()=>{const m=num(E.miles.value);if(!(m>0))return;if(last==="rpm"){const r=num(E.rpm.value,1);if(r>=0&&r!==null)E.rate.value=(m*r).toFixed(2)}else{const r=num(E.rate.value);if(r>=0&&r!==null)E.rpm.value=(r/m).toFixed(2)}};
   E.miles.oninput=sync;E.rate.oninput=()=>{last="rate";sync()};E.rpm.oninput=()=>{last="rpm";sync()};
   const show=()=>{for(const k in keep){const b=$("#k-"+k,f);b.hidden=!keep[k].length;b.innerHTML=keep[k].map((x,i)=>`<button type="button" class="th" data-rm="${k}" data-i="${i}" aria-label="Remove file">${/\.pdf$/.test(x.path)?"PDF":`<img alt="" data-path="${esc(x.path)}">`}<small>Remove</small></button>`).join("")}$$("[data-rm]",f).forEach(b=>b.onclick=()=>{keep[b.dataset.rm].splice(+b.dataset.i,1);show()});hydrate(f)};show();
