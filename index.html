@@ -154,7 +154,7 @@ const wd=l=>l.pickup_date||l.delivery_date;
 const STATUS={booked:"Booked",in_transit:"In transit",delivered:"Delivered",tonu:"TONU (paid)",cancelled:"Cancelled (not paid)"};
 const tg=()=>{const t=window.Telegram&&Telegram.WebApp;return t&&t.platform&&t.platform!=="unknown"?t:null};
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
-const say=e=>{const m=e&&e.message||String(e);return /fetch|network|load failed/i.test(m)?"No connection to the database. Check your internet and try again.":m};
+const say=e=>{const m=e&&e.message||String(e);return /loads_company_load_no_once/.test(m)?"This load number is already in the app. Nothing was added twice.":/fetch|network|load failed/i.test(m)?"No connection to the database. Check your internet and try again.":m};
 const loadJs=src=>loadJs[src]||(loadJs[src]=new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{delete loadJs[src];no(new Error("Could not load a required file. Check your internet and try again."))};document.head.append(s)}));
 function openUrl(u){const t=tg();if(t&&/^https/.test(u))t.openLink(u);else{const a=document.createElement("a");a.href=u;a.target="_blank";a.rel="noopener";document.body.append(a);a.click();a.remove()}}
 
